@@ -1,6 +1,12 @@
 test_that("simulation factories validate arguments and preserve static dependencies in AST", {
     expect_error(
         tar_eplus_run(bad_fmt, seed_idf, format = "rds"),
+        "fixed to",
+        class = "eplustar_invalid_arg"
+    )
+    # Reserved ... names abort before evaluating unevaluated symbols
+    expect_error(
+        tar_eplus_run(bad_cmd, seed_idf, command = nonexistent_upstream_sym),
         class = "eplustar_invalid_arg"
     )
     expect_error(
@@ -107,41 +113,390 @@ test_that("tar_eplus_param() rejects mutually exclusive measure and param and in
     })
 })
 
-test_that("strict_severe = TRUE escalates Severe errors while preserving .err path info", {
-    fake_err <- data.table::data.table(
-        index = 1L,
-        envir_index = 1L,
-        envir = "Run",
-        level_index = 1L,
-        level = "Severe",
-        message = "Bad surface geometry"
-    )
-    attr(fake_err, "path") <- "data/sim/case1/model.err"
-    attr(fake_err, "successful") <- TRUE
+test_that("tar_eplus_run() offline lifecycle enforces strict_severe, Fatal/exit gates, version pinning unwind, and external-input protection", {
+    use_mini_idd("24.2.0")
 
-    fake_job <- list(
-        status = function() {
-            list(successful = TRUE, terminated = FALSE)
+    err_mode <- "severe"
+    run_mode <- "ok"
+    status_mode <- "ok"
+    engine_state <- local_offline_engine(
+        avail_versions = c("24.2.0", "25.1.0"),
+        run_fn = function(mode, job_state, run_dots) {
+            if (identical(run_mode, "crash")) {
+                stop("Simulated EnergyPlus crash during run", call. = FALSE)
+            }
         },
-        errors = function(info = FALSE) fake_err,
-        path = function(type = "idf") "model.idf"
+        status_fn = function(mode, job_state) {
+            if (identical(status_mode, "nonzero")) {
+                return(list(
+                    successful = TRUE,
+                    terminated = FALSE,
+                    job_status = data.frame(exit_status = 1L)
+                ))
+            }
+            list(
+                successful = TRUE,
+                terminated = FALSE,
+                job_status = data.frame(exit_status = 0L)
+            )
+        },
+        errors_fn = function(mode, job_state, info = FALSE, ...) {
+            ep <- job_state$err_files[[1L]]
+            if (identical(err_mode, "read_error")) {
+                stop("Corrupted .err file", call. = FALSE)
+            }
+            if (identical(err_mode, "severe")) {
+                return(make_fixture_errfile(
+                    level = "Severe",
+                    message = "Bad surface geometry",
+                    path = ep,
+                    successful = TRUE
+                ))
+            }
+            if (identical(err_mode, "fatal_row")) {
+                return(make_fixture_errfile(
+                    level = "Fatal",
+                    message = "Simulation terminated fatally",
+                    path = ep,
+                    successful = FALSE
+                ))
+            }
+            make_fixture_errfile(
+                path = ep,
+                successful = !identical(err_mode, "fatal_empty")
+            )
+        }
     )
 
-    expect_invisible(
-        eplustar:::tar_eplus_run__check_status(
-            fake_job,
-            strict_severe = FALSE,
-            branch_name = "case1"
+    targets::tar_dir({
+        write_fixture_idf("data-raw/model.idf", ver = "24.2", building = TRUE)
+        write_fixture_epw("data-raw/site.epw")
+
+        # 1. strict_severe = FALSE succeeds, forwards backend, pins EPLUSR_EPLUS_VERSIONS,
+        # and self-heals deleted tracked outputs
+        withr::with_envvar(c(EPLUSR_EPLUS_VERSIONS = "24.2.0,25.1.0"), {
+            targets::tar_script({
+                library(targets)
+                library(eplustar)
+
+                r_ctrl <- function(api, state) invisible(NULL)
+
+                list(
+                    tar_eplus_idf(seed_idf, "data-raw/model.idf"),
+                    tar_eplus_epw(site_epw, "data-raw/site.epw"),
+                    tar_eplus_run(
+                        sim_ok,
+                        seed_idf,
+                        epw = site_epw,
+                        eplus = "24.2.0",
+                        backend = r_ctrl,
+                        strict_severe = FALSE
+                    )
+                )
+            })
+            targets::tar_make(callr_function = NULL, reporter = "silent")
+
+            expect_identical(
+                Sys.getenv("EPLUSR_EPLUS_VERSIONS"),
+                "24.2.0,25.1.0"
+            )
+            expect_identical(engine_state()$runs[[1L]]$env_versions, "24.2.0")
+            expect_true(is.function(engine_state()$runs[[1L]]$args$backend))
+
+            files <- targets::tar_read("sim_ok")
+            expect_identical(files[[1L]], "data/sim/sim_ok/job.json")
+            expect_true(any(grepl("\\.err$", files)))
+            expect_true(any(grepl("\\.sql$", files)))
+
+            sql_file <- files[grepl("\\.sql$", files)][[1L]]
+            unlink(sql_file, expand = FALSE)
+            expect_false(file.exists(sql_file))
+            targets::tar_make(callr_function = NULL, reporter = "silent")
+            expect_true(file.exists(sql_file))
+            prog_heal <- targets::tar_progress()
+            expect_identical(
+                prog_heal$progress[prog_heal$name == "sim_ok"],
+                "completed"
+            )
+        })
+
+        # 2. Exception thrown INSIDE job$run() still restores pinned EPLUSR_EPLUS_VERSIONS
+        run_mode <- "crash"
+        targets::tar_script({
+            library(targets)
+            library(eplustar)
+
+            list(
+                tar_eplus_idf(seed_idf, "data-raw/model.idf"),
+                tar_eplus_run(sim_crash, seed_idf, eplus = "24.2.0")
+            )
+        })
+        withr::with_envvar(c(EPLUSR_EPLUS_VERSIONS = "24.2.0,25.1.0"), {
+            expect_error(
+                targets::tar_make(callr_function = NULL, reporter = "silent"),
+                "Simulated EnergyPlus crash"
+            )
+            expect_identical(
+                Sys.getenv("EPLUSR_EPLUS_VERSIONS"),
+                "24.2.0,25.1.0"
+            )
+        })
+        run_mode <- "ok"
+
+        # 3. strict_severe = TRUE aborts on Severe errors while preserving .err on disk
+        targets::tar_script({
+            library(targets)
+            library(eplustar)
+
+            list(
+                tar_eplus_idf(seed_idf, "data-raw/model.idf"),
+                tar_eplus_run(sim_sev, seed_idf, strict_severe = TRUE)
+            )
+        })
+        expect_error(
+            targets::tar_make(callr_function = NULL, reporter = "silent"),
+            "Severe errors"
         )
+        expect_true(file.exists("data/sim/sim_sev/model.err"))
+
+        # 4. Fatal row, 0-row successful = FALSE, non-zero exit_status, and unreadable
+        # .err diagnostics (fail closed) all abort with .err preserved on disk
+        targets::tar_script({
+            library(targets)
+            library(eplustar)
+
+            list(
+                tar_eplus_idf(seed_idf, "data-raw/model.idf"),
+                tar_eplus_run(sim_fail, seed_idf, strict_severe = TRUE)
+            )
+        })
+        for (cfg in list(
+            list(em = "fatal_row", sm = "ok", pat = "simulation failed"),
+            list(em = "fatal_empty", sm = "ok", pat = "simulation failed"),
+            list(em = "clean", sm = "nonzero", pat = "simulation failed"),
+            list(
+                em = "read_error",
+                sm = "ok",
+                pat = "Failed to read EnergyPlus diagnostics"
+            )
+        )) {
+            err_mode <- cfg$em
+            status_mode <- cfg$sm
+            expect_error(
+                targets::tar_make(callr_function = NULL, reporter = "silent"),
+                cfg$pat
+            )
+            expect_true(file.exists("data/sim/sim_fail/model.err"))
+        }
+        status_mode <- "ok"
+        err_mode <- "clean"
+
+        # 5. Version mismatch & missing EnergyPlus abort before running
+        targets::tar_script({
+            library(targets)
+            library(eplustar)
+
+            list(
+                tar_eplus_idf(seed_idf, "data-raw/model.idf"),
+                tar_eplus_run(sim_mismatch, seed_idf, eplus = "25.1.0")
+            )
+        })
+        expect_error(
+            targets::tar_make(callr_function = NULL, reporter = "silent"),
+            "does not match"
+        )
+
+        targets::tar_script({
+            library(targets)
+            library(eplustar)
+
+            list(
+                tar_eplus_idf(seed_idf, "data-raw/model.idf"),
+                tar_eplus_run(sim_missing, seed_idf, eplus = "23.2.0")
+            )
+        })
+        expect_error(
+            targets::tar_make(callr_function = NULL, reporter = "silent"),
+            "not available"
+        )
+
+        # 6. prepare_dir refuses to wipe out_dir when an external dependency CSV resides inside it
+        dir.create("data/sim/sim_guard", recursive = TRUE, showWarnings = FALSE)
+        writeLines("10", "data/sim/sim_guard/sched.csv")
+        write_fixture_idf(
+            "data-raw/with_ext.idf",
+            sched_csv = "../data/sim/sim_guard/sched.csv",
+            ver = "24.2",
+            building = TRUE
+        )
+        targets::tar_script({
+            library(targets)
+            library(eplustar)
+
+            list(
+                tar_eplus_idf(ext_idf, "data-raw/with_ext.idf"),
+                tar_eplus_run(sim_guard, ext_idf)
+            )
+        })
+        targets::tar_make(callr_function = NULL, reporter = "silent")
+        expect_true(file.exists("data/sim/sim_guard/sched.csv"))
+    })
+})
+
+test_that("tar_eplus_group() and tar_eplus_param() enforce version checks, duplicate-model naming, list EPWs, snapshots, and unnamed ErrFile diagnostics offline", {
+    use_mini_idd("24.2.0")
+    use_mini_idd("25.1.0")
+
+    emit_unnamed_severe <- FALSE
+    engine_state <- local_offline_engine(
+        avail_versions = c("24.2.0", "25.1.0"),
+        errors_fn = function(mode, job_state, info = FALSE, ...) {
+            if (!isTRUE(emit_unnamed_severe)) {
+                out <- lapply(job_state$err_files, function(ep) {
+                    make_fixture_errfile(path = ep)
+                })
+                names(out) <- paste0("m", seq_along(out))
+                return(out)
+            }
+            # Unnamed list exercises case_<n> fallback identically in gating
+            e1 <- make_fixture_errfile(path = job_state$err_files[[1L]])
+            e2 <- make_fixture_errfile(
+                level = "Severe",
+                message = "Missing schedule",
+                path = job_state$err_files[[min(
+                    2L,
+                    length(job_state$err_files)
+                )]]
+            )
+            list(e1, e2)
+        }
     )
-    expect_error(
-        eplustar:::tar_eplus_run__check_status(
-            fake_job,
-            strict_severe = TRUE,
-            branch_name = "case1"
-        ),
-        class = "eplustar_sim_severe"
-    )
+
+    targets::tar_dir({
+        write_fixture_idf("data-raw/v24.idf", ver = "24.2", building = TRUE)
+        write_fixture_idf("data-raw/v25.idf", ver = "25.1", building = TRUE)
+        write_fixture_epw("data-raw/w1.epw")
+
+        # 1. Grouped job verifies EVERY model's EnergyPlus version against allowlist
+        targets::tar_script({
+            library(targets)
+            library(eplustar)
+
+            list(
+                tar_eplus_idf(
+                    mixed_idfs,
+                    c("data-raw/v24.idf", "data-raw/v25.idf")
+                ),
+                tar_eplus_group(sim_grp_blocked, mixed_idfs)
+            )
+        })
+        expect_error(
+            withr::with_envvar(c(EPLUSR_EPLUS_VERSIONS = "24.2.0"), {
+                targets::tar_make(callr_function = NULL, reporter = "silent")
+            }),
+            "not allowed"
+        )
+
+        # 2. Duplicate unnamed IDFs auto-disambiguate case dirs for eplusr::group_job(separate = TRUE)
+        #    alongside list EPWs with NULL/NA and parametric snapshots
+        targets::tar_script({
+            library(targets)
+            library(eplustar)
+
+            my_measure <- function(idf, x) idf
+            my_param <- function(pj) pj$param()
+
+            list(
+                tar_eplus_idf(m_v24, "data-raw/v24.idf"),
+                tar_eplus_epw(w1, "data-raw/w1.epw"),
+                tar_eplus_group(
+                    sim_grp_ok,
+                    list(m_v24, m_v24),
+                    epws = list(w1, NULL)
+                ),
+                tar_eplus_param(
+                    sim_pm,
+                    m_v24,
+                    epw = list(w1, NA_character_),
+                    measure = my_measure,
+                    args = list(x = c(1, 2)),
+                    case_names = c("c1", "c2"),
+                    weather_names = c("w_real", "w_dd"),
+                    snapshot = TRUE
+                ),
+                tar_eplus_param(
+                    sim_pd,
+                    m_v24,
+                    param = my_param,
+                    case_names = c("p1", "p2"),
+                    snapshot = TRUE
+                )
+            )
+        })
+        withr::with_envvar(c(EPLUSR_EPLUS_VERSIONS = "24.2.0"), {
+            targets::tar_make(callr_function = NULL, reporter = "silent")
+        })
+
+        # Observable on-disk case subdirectories prove duplicate IDFs did not collide
+        grp_files <- targets::tar_read("sim_grp_ok")
+        expect_identical(grp_files[[1L]], "data/sim/sim_grp_ok/job.json")
+        expect_true(all(
+            c(
+                "data/sim/sim_grp_ok/v24/v24.err",
+                "data/sim/sim_grp_ok/v24_1/v24.err"
+            ) %in%
+                grp_files
+        ))
+
+        pm_files <- targets::tar_read("sim_pm")
+        expect_true(any(grepl(
+            "job_files/model_store/",
+            pm_files,
+            fixed = TRUE
+        )))
+        expect_identical(
+            targets::tar_read("sim_pd")[[1L]],
+            "data/sim/sim_pd/job.json"
+        )
+
+        # 3. Unnamed ErrFile list reports case_2 on strict_severe = TRUE for group & param
+        emit_unnamed_severe <- TRUE
+        targets::tar_script({
+            library(targets)
+            library(eplustar)
+
+            list(
+                tar_eplus_idf(m_v24, "data-raw/v24.idf"),
+                tar_eplus_group(
+                    sim_grp_sev,
+                    list(m_v24, m_v24),
+                    strict_severe = TRUE
+                )
+            )
+        })
+        expect_error(
+            targets::tar_make(callr_function = NULL, reporter = "silent"),
+            "case_2"
+        )
+
+        targets::tar_script({
+            library(targets)
+            library(eplustar)
+
+            list(
+                tar_eplus_idf(m_v24, "data-raw/v24.idf"),
+                tar_eplus_param(
+                    sim_param_sev,
+                    m_v24,
+                    strict_severe = TRUE
+                )
+            )
+        })
+        expect_error(
+            targets::tar_make(callr_function = NULL, reporter = "silent"),
+            "Severe errors"
+        )
+    })
 })
 
 test_that("tar_eplus_run() executes live simulation, self-heals deleted/corrupted outputs, and isolates multi-version allowlist", {
@@ -225,10 +580,9 @@ test_that("tar_eplus_run() executes live simulation, self-heals deleted/corrupte
         withr::with_envvar(c(EPLUSR_EPLUS_VERSIONS = ver), {
             targets::tar_make(callr_function = NULL, reporter = "silent")
         })
+        prog_corrupt <- targets::tar_progress()
         expect_identical(
-            targets::tar_progress()[
-                targets::tar_progress()$name == "sim_base",
-            ]$progress,
+            prog_corrupt$progress[prog_corrupt$name == "sim_base"],
             "completed"
         )
         expect_true(inherits(

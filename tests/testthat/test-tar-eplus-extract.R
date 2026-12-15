@@ -13,7 +13,19 @@ test_that("extraction factories validate arguments, resolve default format, and 
         class = "eplustar_invalid_arg"
     )
     expect_error(
+        tar_eplus_data(
+            bad_tar_cmd,
+            sim_job,
+            tar_args = list(command = quote(1))
+        ),
+        class = "eplustar_invalid_arg"
+    )
+    expect_error(
         tar_eplus_tabular(bad_wide_pq, sim_job, wide = TRUE),
+        class = "eplustar_invalid_arg"
+    )
+    expect_error(
+        tar_eplus_tabular(bad_wide_args, sim_job, args = list(wide = TRUE)),
         class = "eplustar_invalid_arg"
     )
 
@@ -46,100 +58,79 @@ test_that("tar_eplus_data(), tar_eplus_tabular(), and tar_eplus_errors() store P
     captured_data <- list()
     captured_tab <- list()
 
-    make_fake_job <- function(manifest) {
-        tag <- basename(dirname(manifest))
-        list(
-            path = function(type = "idf") paste0(tag, ".idf"),
-            report_data = function(...) {
-                captured_data[[tag]] <<- list(...)
+    engine_state <- local_offline_engine(
+        report_data_fn = function(job_state, ...) {
+            tag <- tools::file_path_sans_ext(basename(job_state$idfs[[1L]]))
+            captured_data[[tag]] <<- list(...)
+            data.table::data.table(
+                case = tag,
+                name = list(...)$name %||% "All",
+                value = if (identical(tag, "case_a")) 21.5 else 24.0
+            )
+        },
+        tabular_data_fn = function(job_state, ..., wide = FALSE) {
+            tag <- tools::file_path_sans_ext(basename(job_state$idfs[[1L]]))
+            captured_tab[[tag]] <<- list(..., wide = wide)
+            if (isTRUE(wide)) {
+                list(
+                    EndUses = data.table::data.table(
+                        case = tag,
+                        electricity = 100.0
+                    )
+                )
+            } else {
                 data.table::data.table(
                     case = tag,
-                    name = list(...)$name %||% "All",
-                    value = if (identical(tag, "case_a")) 21.5 else 24.0
+                    report_name = list(...)$report_name %||% "Summary",
+                    value = "100.0"
                 )
-            },
-            tabular_data = function(..., wide = FALSE) {
-                captured_tab[[tag]] <<- list(..., wide = wide)
-                if (isTRUE(wide)) {
-                    list(
-                        EndUses = data.table::data.table(
-                            case = tag,
-                            electricity = 100.0
-                        )
-                    )
-                } else {
-                    data.table::data.table(
-                        case = tag,
-                        report_name = list(...)$report_name %||% "Summary",
-                        value = "100.0"
-                    )
-                }
-            },
-            errors = function(info = FALSE, ...) {
-                if (identical(tag, "case_a")) {
-                    ef <- data.table::data.table(
-                        index = integer(0L),
-                        envir_index = integer(0L),
-                        envir = character(0L),
-                        level_index = integer(0L),
-                        level = character(0L),
-                        message = character(0L)
-                    )
-                    if (isTRUE(info)) {
-                        ef <- data.table::data.table(
-                            index = 1L,
-                            envir_index = 1L,
-                            envir = "Init",
-                            level_index = 1L,
-                            level = "Info",
-                            message = "All branches passed"
-                        )
-                    }
-                    class(ef) <- c("ErrFile", "data.table", "data.frame")
-                    ef
-                } else {
-                    # Group/Parametric list of ErrFiles
-                    e1 <- data.table::data.table(
-                        index = 1L,
-                        envir_index = 1L,
-                        envir = "Run",
-                        level_index = 1L,
-                        level = "Warning",
-                        message = "Weather mismatch"
-                    )
-                    e2 <- data.table::data.table(
-                        index = integer(0L),
-                        envir_index = integer(0L),
-                        envir = character(0L),
-                        level_index = integer(0L),
-                        level = character(0L),
-                        message = character(0L)
-                    )
-                    list(m1 = e1, m2 = e2)
-                }
             }
-        )
-    }
-
-    testthat::local_mocked_bindings(
-        tar_eplus_extract__read_job = function(
-            job,
-            call = rlang::caller_env()
-        ) {
-            make_fake_job(job[[1L]])
         },
-        .package = "eplustar"
+        errors_fn = function(mode, job_state, info = FALSE, ...) {
+            tag <- tools::file_path_sans_ext(basename(job_state$idfs[[1L]]))
+            if (identical(tag, "case_a")) {
+                if (isTRUE(info)) {
+                    return(make_fixture_errfile(
+                        level = "Info",
+                        message = "All branches passed",
+                        envir = "Init"
+                    ))
+                }
+                return(make_fixture_errfile())
+            }
+            if (identical(tag, "case_unnamed")) {
+                return(list(make_fixture_errfile(
+                    level = "Warning",
+                    message = "Unnamed case warning"
+                )))
+            }
+            # Group/Parametric list of ErrFiles
+            list(
+                m1 = make_fixture_errfile(
+                    level = "Warning",
+                    message = "Weather mismatch"
+                ),
+                m2 = make_fixture_errfile()
+            )
+        }
     )
 
     targets::tar_dir({
         dir.create("data/sim/case_a", recursive = TRUE)
         dir.create("data/sim/case_b", recursive = TRUE)
+        dir.create("data/sim/case_unnamed", recursive = TRUE)
         writeLines("{}", "data/sim/case_a/job.json")
         writeLines("{}", "data/sim/case_b/job.json")
+        writeLines("{}", "data/sim/case_unnamed/job.json")
 
         targets::tar_script({
             library(targets)
             library(eplustar)
+
+            custom_rds <- targets::tar_format(
+                read = function(path) readRDS(path),
+                write = function(object, path) saveRDS(object, file = path)
+            )
 
             list(
                 tar_target(
@@ -148,6 +139,11 @@ test_that("tar_eplus_data(), tar_eplus_tabular(), and tar_eplus_errors() store P
                     iteration = "vector"
                 ),
                 tar_target(sim_a, "data/sim/case_a/job.json", format = "file"),
+                tar_target(
+                    sim_unnamed,
+                    "data/sim/case_unnamed/job.json",
+                    format = "file"
+                ),
                 tar_eplus_data(
                     ts_all,
                     sim_jobs,
@@ -166,13 +162,20 @@ test_that("tar_eplus_data(), tar_eplus_tabular(), and tar_eplus_errors() store P
                     wide = TRUE,
                     format = "rds"
                 ),
+                tar_eplus_tabular(
+                    tab_wide_custom,
+                    sim_a,
+                    wide = TRUE,
+                    format = custom_rds
+                ),
                 tar_eplus_errors(
                     err_branches,
                     sim_jobs,
                     info = FALSE,
                     pattern = map(sim_jobs)
                 ),
-                tar_eplus_errors(err_info, sim_a, info = TRUE)
+                tar_eplus_errors(err_info, sim_a, info = TRUE),
+                tar_eplus_errors(err_unnamed, sim_unnamed, info = FALSE)
             )
         })
 
@@ -195,14 +198,16 @@ test_that("tar_eplus_data(), tar_eplus_tabular(), and tar_eplus_errors() store P
             as.data.frame(tab_val)
         )
 
-        # Wide tabular returns named list of data.tables under format = "rds"
+        # Wide tabular returns named list of data.tables under "rds" and custom list-capable tar_format()
         wide_val <- targets::tar_read("tab_wide")
         expect_true(
             is.list(wide_val) && data.table::is.data.table(wide_val$EndUses)
         )
         expect_identical(wide_val$EndUses$electricity, 100.0)
+        wide_custom_val <- targets::tar_read("tab_wide_custom")
+        expect_identical(wide_custom_val$EndUses$electricity, 100.0)
 
-        # Standardized errors across 0-row single ErrFile and multi-case list
+        # Standardized errors across 0-row single ErrFile, named list, and unnamed list
         err_val <- targets::tar_read("err_branches")
         expect_true(data.table::is.data.table(err_val))
         expect_false(inherits(err_val, "ErrFile"))
@@ -224,6 +229,65 @@ test_that("tar_eplus_data(), tar_eplus_tabular(), and tar_eplus_errors() store P
         err_info_val <- targets::tar_read("err_info")
         expect_identical(err_info_val$case, "case_a")
         expect_identical(err_info_val$level, "Info")
+
+        err_unnamed_val <- targets::tar_read("err_unnamed")
+        expect_identical(err_unnamed_val$case, "case_1")
+
+        # Manifest validation executes above the read_job seam in real tar_make():
+        # multi-manifest vector without pattern = map() aborts before reading
+        n_read_before <- length(engine_state()$read)
+        targets::tar_script({
+            library(targets)
+            library(eplustar)
+
+            list(
+                tar_target(
+                    sim_jobs,
+                    c("data/sim/case_a/job.json", "data/sim/case_b/job.json")
+                ),
+                tar_eplus_errors(bad_multi, sim_jobs)
+            )
+        })
+        expect_error(
+            targets::tar_make(callr_function = NULL, reporter = "silent"),
+            "pattern = map\\(job\\)"
+        )
+        expect_identical(length(engine_state()$read), n_read_before)
+
+        # Missing manifest on disk also aborts above the read_job seam
+        targets::tar_script({
+            library(targets)
+            library(eplustar)
+
+            list(
+                tar_target(missing_job, "data/sim/nope/job.json"),
+                tar_eplus_data(bad_missing, missing_job)
+            )
+        })
+        expect_error(
+            targets::tar_make(callr_function = NULL, reporter = "silent"),
+            "not found"
+        )
+
+        # Vector with non-job.json first (or no manifest at all) aborts above read_job
+        writeLines("SQL", "data/sim/case_a/model.sql")
+        targets::tar_script({
+            library(targets)
+            library(eplustar)
+
+            list(
+                tar_target(
+                    bad_order,
+                    c("data/sim/case_a/model.sql", "data/sim/case_a/job.json")
+                ),
+                tar_eplus_data(bad_manifest, bad_order)
+            )
+        })
+        expect_error(
+            targets::tar_make(callr_function = NULL, reporter = "silent"),
+            "job\\.json"
+        )
+        expect_identical(length(engine_state()$read), n_read_before)
     })
 })
 
@@ -279,15 +343,6 @@ test_that("tar_eplus_errors() verifies real EnergyPlus job.json manifests end-to
         )
         expect_gt(nrow(err_all), 0L)
         expect_true(all(err_all$case == "model"))
-
-        # Multi-manifest vector without pattern = map() aborts cleanly
-        expect_error(
-            eplustar:::tar_eplus_extract__read_job(c(
-                "data/sim/a/job.json",
-                "data/sim/b/job.json"
-            )),
-            class = "eplustar_invalid_job"
-        )
 
         # Verify manifest hash integrity check catches tampering on standalone read
         sim_files <- targets::tar_read("sim_base")

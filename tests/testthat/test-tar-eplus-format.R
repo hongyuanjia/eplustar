@@ -56,3 +56,34 @@ test_that("tar_eplus_format_parquet() rejects unknown compression codecs", {
         "should be one of"
     )
 })
+
+test_that("tabular format policy rejects tabular-only formats for wide = TRUE but allows list-capable custom formats", {
+    withr::local_options(list(eplustar.format_df = NULL))
+
+    # Rejects eplustar Parquet codecs and built-in tabular-only formats
+    expect_error(
+        tar_eplus_tabular(
+            w_pq_zstd,
+            sim_job,
+            wide = TRUE,
+            format = tar_eplus_format_parquet(compression = "zstd")
+        ),
+        class = "eplustar_invalid_arg"
+    )
+    expect_error(
+        tar_eplus_tabular(
+            w_feather,
+            sim_job,
+            wide = TRUE,
+            format = "feather"
+        ),
+        class = "eplustar_invalid_arg"
+    )
+
+    # Invalid global option fails cleanly when resolving default format
+    withr::local_options(list(eplustar.format_df = ""))
+    expect_error(
+        tar_eplus_data(bad_opt, sim_job),
+        class = "eplustar_invalid_option"
+    )
+})
