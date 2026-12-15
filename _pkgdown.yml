@@ -30,3 +30,13 @@ reference:
       - tar_eplus_data
       - tar_eplus_tabular
       - tar_eplus_errors
+  - title: Project Scaffolding
+    desc: Initialize reproducible EnergyPlus Research Compendium projects.
+    contents:
+      - use_eplustar
+
+articles:
+  - title: Get Started
+    navbar: ~
+    contents:
+      - eplustar
