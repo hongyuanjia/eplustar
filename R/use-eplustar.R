@@ -191,7 +191,7 @@ use_eplustar__write_file <- function(dest, lines, overwrite) {
 #'
 #' Initializes a standardized `eplustar` Research Compendium layout containing
 #' `.eplus-version`, `_targets.R`, `.gitignore`, `README.md`, `R/measures.R`,
-#' `data-raw/`, `data/figure/`, `data/table/`, and environment configuration
+#' `data-raw/`, `data/figures/`, `data/tables/`, and environment configuration
 #' (`uvr.toml` when `env_manager = "uvr"`, or `renv` setup instructions when
 #' `env_manager = "renv"`).
 #'
@@ -261,7 +261,7 @@ use_eplustar <- function(
 
     # Create standard tracked compendium directories (add .gitkeep if empty)
     dir.create(file.path(root, "R"), recursive = TRUE, showWarnings = FALSE)
-    for (rel_dir in c("data-raw", "data/figure", "data/table")) {
+    for (rel_dir in c("data-raw", "data/figures", "data/tables")) {
         d <- file.path(root, rel_dir)
         if (!dir.exists(d)) {
             dir.create(d, recursive = TRUE, showWarnings = FALSE)

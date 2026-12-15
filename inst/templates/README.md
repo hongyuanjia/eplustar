@@ -43,8 +43,8 @@ without unnecessary reruns, unpack the archived `data/sim/` outputs alongside
 ├── data/
 │   ├── models/         # Generated model variants (ignored by Git; reproducible)
 │   ├── sim/            # Isolated simulation outputs & job.json manifests (ignored; archive on Zenodo/OSF)
-│   ├── figure/         # Publication figures (Git)
-│   └── table/          # Publication summary tables (Git)
+│   ├── figures/        # Publication figures (Git)
+│   └── tables/         # Publication summary tables (Git)
 ├── _targets/           # Local targets cache & metadata (managed by _targets/.gitignore)
 └── .eplus/             # Optional exported portable EnergyPlus binaries (ignored)
 ```

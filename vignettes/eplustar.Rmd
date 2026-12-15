@@ -60,8 +60,8 @@ my-bes-study/
 │   └── measures.R      # Pure eplusr measures loaded by tar_source()
 ├── data-raw/           # Immutable seed .idf, .epw, and external CSV inputs
 └── data/
-    ├── figure/         # Publication figures
-    └── table/          # Publication tables
+    ├── figures/        # Publication figures
+    └── tables/         # Publication tables
 ```
 
 Notice that `.gitignore` intentionally omits `_targets/` (managed by

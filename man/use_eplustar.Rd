@@ -40,7 +40,7 @@ Invisibly returns a list with elements \code{path}, \code{created}, \code{skippe
 \description{
 Initializes a standardized \code{eplustar} Research Compendium layout containing
 \code{.eplus-version}, \verb{_targets.R}, \code{.gitignore}, \code{README.md}, \code{R/measures.R},
-\verb{data-raw/}, \verb{data/figure/}, \verb{data/table/}, and environment configuration
+\verb{data-raw/}, \verb{data/figures/}, \verb{data/tables/}, and environment configuration
 (\code{uvr.toml} when \code{env_manager = "uvr"}, or \code{renv} setup instructions when
 \code{env_manager = "renv"}).
 }

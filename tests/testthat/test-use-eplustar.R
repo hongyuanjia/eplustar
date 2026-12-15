@@ -27,7 +27,7 @@ test_that("use_eplustar() scaffolds a uvr Research Compendium with compliant .gi
     # Required directory structure exists
     expect_true(all(dir.exists(file.path(
         proj,
-        c("R", "data-raw", "data/figure", "data/table")
+        c("R", "data-raw", "data/figures", "data/tables")
     ))))
 
     # .eplus-version contains exact versions one per line
