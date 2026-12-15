@@ -1,0 +1,194 @@
+# Raise a structured eplustar error via cli::cli_abort()
+eplustar__abort <- function(
+    message,
+    class = NULL,
+    ...,
+    call = rlang::caller_env(),
+    .envir = rlang::caller_env()
+) {
+    cli::cli_abort(
+        message = message,
+        class = c(class, "eplustar_error"),
+        ...,
+        call = call,
+        .envir = .envir
+    )
+}
+
+# Normalize path separators to forward slashes for cross-platform portability
+eplustar__normalize_slashes <- function(path) {
+    gsub("\\\\", "/", path)
+}
+
+# Convert paths inside the current working directory to portable relative paths
+eplustar__to_relative_wd <- function(path) {
+    if (!length(path)) {
+        return(character(0L))
+    }
+
+    wd <- normalizePath(getwd(), winslash = "/", mustWork = TRUE)
+    prefix <- paste0(sub("/+$", "", wd), "/")
+    norm <- normalizePath(path, winslash = "/", mustWork = FALSE)
+
+    is_under_wd <- startsWith(norm, prefix)
+    out <- norm
+    out[is_under_wd] <- substring(norm[is_under_wd], nchar(prefix) + 1L)
+    out
+}
+
+# Deduplicate existing paths by canonical path while preserving first appearance
+eplustar__dedup_paths <- function(paths) {
+    if (!length(paths)) {
+        return(character(0L))
+    }
+
+    canon <- normalizePath(paths, winslash = "/", mustWork = TRUE)
+    paths[!duplicated(canon)]
+}
+
+# Validate that every path exists on disk and points to a regular file
+eplustar__assert_existing_files <- function(path, call = rlang::caller_env()) {
+    if (
+        !checkmate::test_character(
+            path,
+            any.missing = FALSE,
+            min.len = 1L,
+            min.chars = 1L
+        )
+    ) {
+        eplustar__abort(
+            "{.arg path} must be a non-empty character vector of file paths without missing or empty values.",
+            class = "eplustar_invalid_arg",
+            call = call
+        )
+    }
+
+    missing <- !file.exists(path)
+    if (any(missing)) {
+        n_missing <- sum(missing)
+        eplustar__abort(
+            c(
+                "{cli::qty(n_missing)}Input file{?s} not found:",
+                rlang::set_names(
+                    sprintf("{.path %s}", path[missing]),
+                    rep("x", n_missing)
+                )
+            ),
+            class = "eplustar_missing_file",
+            call = call
+        )
+    }
+
+    is_dir <- dir.exists(path)
+    if (any(is_dir)) {
+        n_dir <- sum(is_dir)
+        eplustar__abort(
+            c(
+                "{cli::qty(n_dir)}Expected file path{?s}, not director{?y/ies}:",
+                rlang::set_names(
+                    sprintf("{.path %s}", path[is_dir]),
+                    rep("x", n_dir)
+                )
+            ),
+            class = "eplustar_invalid_file",
+            call = call
+        )
+    }
+
+    invisible(path)
+}
+
+# Separate primary EnergyPlus model files (.idf/.imf) from external dependencies
+eplustar__split_idf_files <- function(files) {
+    checkmate::assert_character(files, any.missing = FALSE, min.chars = 1L)
+
+    is_idf <- grepl("\\.(idf|imf)$", files, ignore.case = TRUE)
+    list(
+        idf = files[is_idf],
+        external = files[!is_idf]
+    )
+}
+
+# Validate IDF/IMF path(s) and optionally collect existing external dependencies
+eplustar__collect_idf_files <- function(path, external = TRUE) {
+    checkmate::assert_flag(external)
+    eplustar__assert_existing_files(path)
+
+    split_in <- eplustar__split_idf_files(path)
+    if (length(split_in$external)) {
+        n_bad <- length(split_in$external)
+        eplustar__abort(
+            c(
+                "{cli::qty(n_bad)}Expected EnergyPlus model file{?s} with {.val .idf} or {.val .imf} extension:",
+                rlang::set_names(
+                    sprintf("{.path %s}", split_in$external),
+                    rep("x", n_bad)
+                )
+            ),
+            class = "eplustar_invalid_idf"
+        )
+    }
+
+    idf_paths <- eplustar__dedup_paths(eplustar__normalize_slashes(path))
+    if (!external) {
+        return(idf_paths)
+    }
+
+    # Read each model briefly inside this function scope so no R6 Idf escapes
+    ext_list <- vector("list", length(idf_paths))
+    for (i in seq_along(idf_paths)) {
+        idf <- eplusr::read_idf(idf_paths[[i]])
+        deps <- idf$external_deps(full = FALSE)
+        rm(idf)
+
+        if (length(deps)) {
+            deps <- deps[!is.na(deps) & nzchar(deps) & file.exists(deps)]
+            if (length(deps)) {
+                ext_list[[i]] <- sort(unique(eplustar__to_relative_wd(deps)))
+            }
+        }
+    }
+
+    ext_paths <- unlist(ext_list, use.names = FALSE)
+    eplustar__dedup_paths(c(idf_paths, ext_paths))
+}
+
+# Validate EPW weather path(s) and return deduplicated portable paths
+eplustar__validate_epw_files <- function(path) {
+    eplustar__assert_existing_files(path)
+
+    is_epw <- grepl("\\.epw$", path, ignore.case = TRUE)
+    if (any(!is_epw)) {
+        bad <- path[!is_epw]
+        n_bad <- length(bad)
+        eplustar__abort(
+            c(
+                "{cli::qty(n_bad)}Expected EnergyPlus weather file{?s} with {.val .epw} extension:",
+                rlang::set_names(
+                    sprintf("{.path %s}", bad),
+                    rep("x", n_bad)
+                )
+            ),
+            class = "eplustar_invalid_epw"
+        )
+    }
+
+    eplustar__dedup_paths(eplustar__normalize_slashes(path))
+}
+
+# Resolve the default targets storage format for tabular extraction targets
+eplustar__default_format_df <- function() {
+    opt <- getOption("eplustar.format_df", default = NULL)
+    if (is.null(opt)) {
+        return(tar_eplus_format_parquet())
+    }
+
+    if (!checkmate::test_string(opt, na.ok = FALSE, min.chars = 1L)) {
+        eplustar__abort(
+            "Option {.code eplustar.format_df} must be a single non-empty character string or {.code NULL}.",
+            class = "eplustar_invalid_option"
+        )
+    }
+
+    opt
+}

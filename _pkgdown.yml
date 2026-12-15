@@ -1,0 +1,15 @@
+url: https://hongyuanjia.github.io/eplustar/
+template:
+  bootstrap: 5
+
+reference:
+  - title: Environment & Storage Formats
+    desc: Bind EnergyPlus versions and configure lightweight tabular storage formats.
+    contents:
+      - tar_eplus_use
+      - tar_eplus_format_parquet
+  - title: Input File Tracking
+    desc: Track EnergyPlus model files, external dependencies, and weather files.
+    contents:
+      - tar_eplus_idf
+      - tar_eplus_epw
