@@ -1,30 +1,3 @@
-# Validate and normalize tidy-evaluated pattern argument for target factories
-tar_eplus_input__eval_pattern <- function(pattern_sub, envir, tidy_eval) {
-    if (is.null(pattern_sub)) {
-        return(NULL)
-    }
-
-    as.expression(targets::tar_tidy_eval(
-        pattern_sub,
-        envir = envir,
-        tidy_eval = tidy_eval
-    ))
-}
-
-# Reject format overrides in file-tracked input target factories
-tar_eplus_input__assert_no_format_override <- function(
-    dots,
-    call = rlang::caller_env()
-) {
-    if ("format" %in% names(dots)) {
-        eplustar__abort(
-            "{.arg format} is fixed to {.val file} and cannot be overridden.",
-            class = "eplustar_invalid_arg",
-            call = call
-        )
-    }
-}
-
 #' Track EnergyPlus Model Files and External Dependencies
 #'
 #' Targetopia factory that creates a `targets` target with `format = "file"` to
@@ -73,14 +46,11 @@ tar_eplus_idf <- function(
     tidy_eval = targets::tar_option_get("tidy_eval"),
     ...
 ) {
-    name <- targets::tar_deparse_language(substitute(name))
-    targets::tar_assert_chr(name, "name must be a character string.")
-    targets::tar_assert_scalar(name, "name must have length 1.")
-    targets::tar_assert_nzchar(name, "name must be non-empty.")
+    name <- eplustar__validate_target_name(substitute(name))
 
     checkmate::assert_flag(external)
     checkmate::assert_flag(tidy_eval)
-    tar_eplus_input__assert_no_format_override(list(...))
+    eplustar__assert_no_format_override(list(...))
 
     envir <- targets::tar_option_get("envir")
     path_expr <- targets::tar_tidy_eval(
@@ -88,7 +58,7 @@ tar_eplus_idf <- function(
         envir = envir,
         tidy_eval = tidy_eval
     )
-    pattern_expr <- tar_eplus_input__eval_pattern(
+    pattern_expr <- eplustar__eval_pattern(
         substitute(pattern),
         envir = envir,
         tidy_eval = tidy_eval
@@ -147,13 +117,10 @@ tar_eplus_epw <- function(
     tidy_eval = targets::tar_option_get("tidy_eval"),
     ...
 ) {
-    name <- targets::tar_deparse_language(substitute(name))
-    targets::tar_assert_chr(name, "name must be a character string.")
-    targets::tar_assert_scalar(name, "name must have length 1.")
-    targets::tar_assert_nzchar(name, "name must be non-empty.")
+    name <- eplustar__validate_target_name(substitute(name))
 
     checkmate::assert_flag(tidy_eval)
-    tar_eplus_input__assert_no_format_override(list(...))
+    eplustar__assert_no_format_override(list(...))
 
     envir <- targets::tar_option_get("envir")
     path_expr <- targets::tar_tidy_eval(
@@ -161,7 +128,7 @@ tar_eplus_epw <- function(
         envir = envir,
         tidy_eval = tidy_eval
     )
-    pattern_expr <- tar_eplus_input__eval_pattern(
+    pattern_expr <- eplustar__eval_pattern(
         substitute(pattern),
         envir = envir,
         tidy_eval = tidy_eval

@@ -13,3 +13,8 @@ reference:
     contents:
       - tar_eplus_idf
       - tar_eplus_epw
+  - title: Model Transformation & Transition
+    desc: Apply pure R measure functions and EnergyPlus version upgrades.
+    contents:
+      - tar_eplus_modify
+      - tar_eplus_transition

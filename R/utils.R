@@ -98,6 +98,57 @@ eplustar__assert_existing_files <- function(path, call = rlang::caller_env()) {
     invisible(path)
 }
 
+# Deparse and validate a Targetopia target name expression
+eplustar__validate_target_name <- function(name_sub) {
+    name <- targets::tar_deparse_language(name_sub)
+    targets::tar_assert_chr(name, "name must be a character string.")
+    targets::tar_assert_scalar(name, "name must have length 1.")
+    targets::tar_assert_nzchar(name, "name must be non-empty.")
+    name
+}
+
+# Validate and normalize tidy-evaluated pattern argument for target factories
+eplustar__eval_pattern <- function(pattern_sub, envir, tidy_eval) {
+    if (is.null(pattern_sub)) {
+        return(NULL)
+    }
+
+    as.expression(targets::tar_tidy_eval(
+        pattern_sub,
+        envir = envir,
+        tidy_eval = tidy_eval
+    ))
+}
+
+# Reject format overrides in file-tracked target factories
+eplustar__assert_no_format_override <- function(
+    dots,
+    call = rlang::caller_env()
+) {
+    if ("format" %in% names(dots)) {
+        eplustar__abort(
+            "{.arg format} is fixed to {.val file} and cannot be overridden.",
+            class = "eplustar_invalid_arg",
+            call = call
+        )
+    }
+}
+
+# Collect existing external dependency paths from an open Idf as sorted relative paths
+eplustar__extract_idf_deps <- function(idf) {
+    deps <- idf$external_deps(full = FALSE)
+    if (!length(deps)) {
+        return(character(0L))
+    }
+
+    deps <- deps[!is.na(deps) & nzchar(deps) & file.exists(deps)]
+    if (!length(deps)) {
+        return(character(0L))
+    }
+
+    sort(unique(eplustar__to_relative_wd(deps)))
+}
+
 # Separate primary EnergyPlus model files (.idf/.imf) from external dependencies
 eplustar__split_idf_files <- function(files) {
     checkmate::assert_character(files, any.missing = FALSE, min.chars = 1L)
@@ -138,15 +189,8 @@ eplustar__collect_idf_files <- function(path, external = TRUE) {
     ext_list <- vector("list", length(idf_paths))
     for (i in seq_along(idf_paths)) {
         idf <- eplusr::read_idf(idf_paths[[i]])
-        deps <- idf$external_deps(full = FALSE)
+        ext_list[[i]] <- eplustar__extract_idf_deps(idf)
         rm(idf)
-
-        if (length(deps)) {
-            deps <- deps[!is.na(deps) & nzchar(deps) & file.exists(deps)]
-            if (length(deps)) {
-                ext_list[[i]] <- sort(unique(eplustar__to_relative_wd(deps)))
-            }
-        }
     }
 
     ext_paths <- unlist(ext_list, use.names = FALSE)
