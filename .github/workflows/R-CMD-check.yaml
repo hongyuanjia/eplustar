@@ -68,3 +68,46 @@ jobs:
         with:
           upload-snapshots: true
           build_args: 'c("--no-manual","--compact-vignettes=gs+qpdf")'
+
+  lint-and-docs:
+    runs-on: ubuntu-latest
+    name: Air format & roxygen2 sync
+
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: posit-dev/setup-air@v1
+
+      - name: Check Air formatting
+        run: air format . --check
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: 'release'
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: any::pkgload, any::roxygen2
+          needs: check
+
+      - name: Check roxygen2 documentation sync
+        run: |
+          set -euo pipefail
+          Rscript -e '
+            desc <- read.dcf("DESCRIPTION")
+            expected <- if ("Config/roxygen2/version" %in% colnames(desc)) desc[1, "Config/roxygen2/version"] else NULL
+            actual <- as.character(packageVersion("roxygen2"))
+            if (!is.null(expected) && !identical(actual, expected)) {
+              message(sprintf("Skipping roxygen2 sync check: installed %s != DESCRIPTION %s", actual, expected))
+              quit(status = 0)
+            }
+            roxygen2::roxygenise()
+          '
+          if ! git diff --exit-code -- NAMESPACE man/; then
+            echo "::error::NAMESPACE or man/*.Rd is out of sync with R/ roxygen2 comments. Run devtools::document() and commit the updated files."
+            exit 1
+          fi
