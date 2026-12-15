@@ -108,3 +108,14 @@ write_fixture_epw <- function(path, content = "LOCATION,TestCity") {
     writeLines(content, path)
     invisible(path)
 }
+
+# Return the newest installed EnergyPlus version, or skip when none is available
+avail_test_eplus <- function() {
+    vers <- eplusr::avail_eplus()
+    if (!length(vers)) {
+        testthat::skip(
+            "No EnergyPlus installation available for live simulation tests."
+        )
+    }
+    as.character(vers[[length(vers)]])
+}

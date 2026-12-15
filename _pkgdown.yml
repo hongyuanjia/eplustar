@@ -18,3 +18,15 @@ reference:
     contents:
       - tar_eplus_modify
       - tar_eplus_transition
+  - title: Simulation Execution
+    desc: Run isolated single, grouped, and parametric EnergyPlus simulations with manifest verification.
+    contents:
+      - tar_eplus_run
+      - tar_eplus_group
+      - tar_eplus_param
+  - title: Result Extraction & Diagnostics
+    desc: Extract verified time-series, tabular, and error tables as data.table objects.
+    contents:
+      - tar_eplus_data
+      - tar_eplus_tabular
+      - tar_eplus_errors

@@ -1,67 +1,3 @@
-# Extract and validate the single primary .idf/.imf file from a tracked vector
-tar_eplus_modify__single_idf_path <- function(
-    idf,
-    call = rlang::caller_env()
-) {
-    if (
-        !checkmate::test_character(
-            idf,
-            any.missing = FALSE,
-            min.len = 1L,
-            min.chars = 1L
-        )
-    ) {
-        eplustar__abort(
-            "{.arg idf} must be a non-empty character vector of tracked model file paths.",
-            class = "eplustar_invalid_idf",
-            call = call
-        )
-    }
-
-    split_files <- eplustar__split_idf_files(idf)
-    primary <- eplustar__normalize_slashes(split_files$idf)
-    if (!length(primary)) {
-        eplustar__abort(
-            "No primary {.val .idf} or {.val .imf} file found in {.arg idf}.",
-            class = "eplustar_invalid_idf",
-            call = call
-        )
-    }
-
-    # Check existence before deduplicating so missing paths report cleanly
-    eplustar__assert_existing_files(primary, call = call)
-    primary <- eplustar__dedup_paths(primary)
-    if (length(primary) != 1L) {
-        eplustar__abort(
-            c(
-                "Expected a single primary {.val .idf} or {.val .imf} file, not {length(primary)}.",
-                "i" = "Use dynamic branching (e.g., {.code pattern = map(...)}) to transform multiple models."
-            ),
-            class = "eplustar_invalid_idf",
-            call = call
-        )
-    }
-
-    primary[[1L]]
-}
-
-# Validate and normalize the base output directory scalar at runtime
-tar_eplus_modify__normalize_dir <- function(dir, call = rlang::caller_env()) {
-    if (!checkmate::test_string(dir, na.ok = FALSE, min.chars = 1L)) {
-        eplustar__abort(
-            "{.arg dir} must be a single non-empty character directory path.",
-            class = "eplustar_invalid_arg",
-            call = call
-        )
-    }
-
-    dir_clean <- sub("/+$", "", eplustar__normalize_slashes(dir))
-    if (!nzchar(dir_clean)) {
-        dir_clean <- "/"
-    }
-    dir_clean
-}
-
 # Count non-zero validation issue categories in an eplusr IdfValidity object
 tar_eplus_modify__validity_counts <- function(validity) {
     nms <- names(validity)
@@ -230,8 +166,8 @@ tar_eplus_modify__run <- function(
         )
     }
 
-    dir_clean <- tar_eplus_modify__normalize_dir(dir)
-    idf_path <- tar_eplus_modify__single_idf_path(idf)
+    dir_clean <- eplustar__normalize_dir(dir)
+    idf_path <- eplustar__single_idf_path(idf)
 
     # Keep the R6 Idf strictly within this call frame so nothing crosses targets
     idf_obj <- eplusr::read_idf(idf_path)
@@ -284,8 +220,8 @@ tar_eplus_modify__transition <- function(
         )
     }
 
-    dir_clean <- tar_eplus_modify__normalize_dir(dir)
-    idf_path <- tar_eplus_modify__single_idf_path(idf)
+    dir_clean <- eplustar__normalize_dir(dir)
+    idf_path <- eplustar__single_idf_path(idf)
 
     idf_obj <- eplusr::read_idf(idf_path)
     idf_out <- eplusr::transition(
@@ -331,9 +267,8 @@ tar_eplus_modify__build_target <- function(
         envir = envir,
         tidy_eval = tidy_eval
     )
-    eval_extras <- lapply(
+    eval_extras <- eplustar__tidy_eval_list(
         extra_exprs,
-        targets::tar_tidy_eval,
         envir = envir,
         tidy_eval = tidy_eval
     )
