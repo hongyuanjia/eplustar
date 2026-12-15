@@ -15,30 +15,17 @@ use_eplustar__resolve_eplus <- function(eplus, call = rlang::caller_env()) {
         return(as.character(avail[[length(avail)]]))
     }
 
-    ok_ver <- tryCatch(
-        eplusr::is_eplus_ver(eplus, strict = TRUE),
-        error = function(e) FALSE
+    tryCatch(
+        eplusr::parse_eplus_ver(eplus),
+        error = function(e) {
+            eplustar__abort(
+                conditionMessage(e),
+                class = "eplustar_invalid_arg",
+                parent = e,
+                call = call
+            )
+        }
     )
-    vers <- if (is.character(eplus) || inherits(eplus, "numeric_version")) {
-        trimws(as.character(eplus))
-    } else {
-        character(0L)
-    }
-
-    valid <- length(vers) > 0L &&
-        length(ok_ver) == length(vers) &&
-        all(ok_ver) &&
-        all(grepl("^[0-9]+\\.[0-9]+\\.[0-9]+$", vers))
-
-    if (!valid) {
-        eplustar__abort(
-            "{.arg eplus} must be a non-empty character or {.cls numeric_version} vector of exact {.code major.minor.patch} EnergyPlus version(s) (for example, {.val 26.2.0}).",
-            class = "eplustar_invalid_arg",
-            call = call
-        )
-    }
-
-    unique(vers)
 }
 
 # Validate and resolve R version string for compendium templates
