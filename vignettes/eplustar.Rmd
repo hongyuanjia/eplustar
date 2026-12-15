@@ -107,13 +107,34 @@ list(
 )
 ```
 
+- **What are `v25_idf` and `env_idf`, and how are they stored?** Neither target
+  holds an `eplusr::Idf` R6 object. Both are `targets` file targets
+  (`format = "file"`) whose R value is a **character vector of portable relative
+  file paths** (primary `.idf` first, followed by sorted existing external
+  dependencies):
+
+  ```r
+  targets::tar_read(v25_idf)
+  #> [1] "data/models/v25_idf/v25_idf.idf" "data/models/v25_idf/sched.csv"
+
+  targets::tar_read(env_idf)
+  #> [1] "data/models/env_idf/env_idf.idf" "data/models/env_idf/sched.csv"
+  ```
+
+  Internally, the `.idf` and copied external files live on disk in isolated
+  directories (`data/models/<target_name>/` or `data/models/<branch_name>/`
+  under dynamic branching) — they are **not** duplicated into
+  `_targets/objects/`. Instead, `_targets/meta/meta` records only the file path
+  vector and content hashes. When `env_idf` runs, `tar_eplus_modify()` extracts
+  `v25_idf[1L]`, temporarily opens an in-memory `eplusr::Idf` with `read_idf()`,
+  calls `upgrade_envelope(idf)`, validates the model, writes the new `.idf`
+  (`save_format = "sorted"`, `copy_external = TRUE`) to `data/models/env_idf/`,
+  immediately discards the R6 `Idf`, and returns the new path vector.
 - Editing any external file referenced by `raw_idf` (`Schedule:File` CSV,
   `Table:Lookup`, FMU, `PythonPlugin`, EPMacro `##include`) invalidates
   `raw_idf` and rebuilds downstream models automatically.
 - Editing `upgrade_envelope()` in `R/measures.R` invalidates `env_idf` and
   `final_idf` while keeping `raw_idf` and `v25_idf` cached.
-- Each target writes into an isolated directory (`data/models/<target>/`) with
-  `save_format = "sorted"` and `copy_external = TRUE` by default.
 
 ## 3. Dynamic Branching Parametric Workflows
 

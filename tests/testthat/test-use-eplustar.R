@@ -82,11 +82,10 @@ test_that("use_eplustar() supports env_manager = 'renv', default eplus = NULL, a
 
     res <- use_eplustar(
         path = proj,
-        eplus = NULL,
+        eplus = "25.1.0",
         env_manager = "renv"
     )
     expect_identical(res$env_manager, "renv")
-    expect_true(grepl("^[0-9]+\\.[0-9]+\\.[0-9]+$", res$eplus))
     expect_false(file.exists(file.path(proj, "uvr.toml")))
     readme_txt <- paste(
         readLines(file.path(proj, "README.md")),
@@ -94,6 +93,29 @@ test_that("use_eplustar() supports env_manager = 'renv', default eplus = NULL, a
     )
     expect_true(grepl("renv::init()", readme_txt, fixed = TRUE))
     expect_true(grepl("renv::restore()", readme_txt, fixed = TRUE))
+    expect_true(grepl("renv.lock", readme_txt, fixed = TRUE))
+
+    # eplus = NULL auto-detects installed EnergyPlus or aborts cleanly if none found
+    proj_auto <- withr::local_tempdir(pattern = "eplustar-auto-")
+    if (length(eplusr::avail_eplus())) {
+        res_auto <- use_eplustar(path = proj_auto, eplus = NULL)
+        expect_identical(
+            res_auto$eplus,
+            as.character(eplusr::avail_eplus()[[length(eplusr::avail_eplus())]])
+        )
+    }
+    empty_cache <- withr::local_tempdir(pattern = "eplustar-empty-cache-")
+    expect_error(
+        withr::with_envvar(
+            c(
+                EPLUSR_STRICT = "true",
+                EPLUSR_EPLUS_DIRS = "",
+                EPLUSR_CACHE_DIR = empty_cache
+            ),
+            use_eplustar(path = proj_auto, eplus = NULL)
+        ),
+        class = "eplustar_invalid_arg"
+    )
 
     # Invalid arguments abort cleanly with accurate argument names
     expect_error(

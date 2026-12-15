@@ -30,10 +30,21 @@ without unnecessary reruns, unpack the archived `data/sim/` outputs alongside
 
 ## Directory Layout
 
-- `.eplus-version`: exact EnergyPlus version whitelist (version-controlled).
-- `_targets.R`: declarative `targets` + `eplustar` pipeline definition.
-- `R/measures.R`: pure `eplusr` model transformation functions loaded by `tar_source()`.
-- `data-raw/`: immutable raw `.idf`, `.epw`, and external CSV inputs.
-- `data/models/`: generated model variants (ignored by Git; reproducible).
-- `data/sim/`: isolated simulation outputs and portable `job.json` manifests (ignored by Git).
-- `data/figure/` & `data/table/`: publication figures and summary tables.
+```text
+{{PROJECT_NAME}}/
+├── .eplus-version      # Pinned exact EnergyPlus version whitelist (Git)
+├── .gitignore          # Ignores .eplus/, data/models/, data/sim/ (omits _targets/ & .Renviron)
+├── {{ENV_TREE_ENTRY}}
+├── _targets.R          # Declarative targets + eplustar pipeline definition
+├── README.md           # Setup, reproduction, and archival verification guide
+├── R/
+│   └── measures.R      # Pure eplusr measure functions loaded by tar_source()
+├── data-raw/           # Immutable seed .idf, .epw, and external CSV inputs (Git)
+├── data/
+│   ├── models/         # Generated model variants (ignored by Git; reproducible)
+│   ├── sim/            # Isolated simulation outputs & job.json manifests (ignored; archive on Zenodo/OSF)
+│   ├── figure/         # Publication figures (Git)
+│   └── table/          # Publication summary tables (Git)
+├── _targets/           # Local targets cache & metadata (managed by _targets/.gitignore)
+└── .eplus/             # Optional exported portable EnergyPlus binaries (ignored)
+```

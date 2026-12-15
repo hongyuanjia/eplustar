@@ -19,7 +19,7 @@ recursively if it does not yet exist. Defaults to \code{"."}.}
 \item{eplus}{Optional character or \link[base:numeric_version]{base::numeric_version} vector of exact
 \code{major.minor.patch} EnergyPlus version(s) written to \code{.eplus-version} (one
 per line). When \code{NULL} (default), uses the newest installed EnergyPlus
-version from \code{\link[eplusr:avail_eplus]{eplusr::avail_eplus()}}, or \code{"25.1.0"} if no EnergyPlus
+version from \code{\link[eplusr:avail_eplus]{eplusr::avail_eplus()}}, or aborts if no EnergyPlus
 installation is currently detected.}
 
 \item{r_version}{Optional character scalar or \link[base:numeric_version]{base::numeric_version} giving
