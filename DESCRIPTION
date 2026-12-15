@@ -27,13 +27,15 @@ Imports:
     eplusr,
     nanoparquet,
     rlang,
-    tarchetypes,
     targets
 Suggests:
     arrow,
     crew,
+    knitr,
+    rmarkdown,
     testthat (>= 3.0.0),
     withr
+VignetteBuilder: knitr
 Remotes:
     hongyuanjia/eplusr
 Encoding: UTF-8

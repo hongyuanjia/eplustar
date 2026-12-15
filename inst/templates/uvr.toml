@@ -1,0 +1,10 @@
+[project]
+name = "{{PROJECT_NAME}}"
+r_version = ">={{R_VERSION}}"
+
+[dependencies]
+"data.table" = "*"
+eplusr = { git = "hongyuanjia/eplusr" }
+eplustar = { git = "hongyuanjia/eplustar" }
+nanoparquet = "*"
+targets = "*"

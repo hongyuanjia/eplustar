@@ -215,10 +215,14 @@ eplustar__single_idf_path <- function(idf, call = rlang::caller_env()) {
 }
 
 # Validate and normalize a scalar directory path at runtime
-eplustar__normalize_dir <- function(dir, call = rlang::caller_env()) {
+eplustar__normalize_dir <- function(
+    dir,
+    arg = "dir",
+    call = rlang::caller_env()
+) {
     if (!checkmate::test_string(dir, na.ok = FALSE, min.chars = 1L)) {
         eplustar__abort(
-            "{.arg dir} must be a single non-empty character directory path.",
+            "{.arg {arg}} must be a single non-empty character directory path.",
             class = "eplustar_invalid_arg",
             call = call
         )
