@@ -265,25 +265,6 @@ tar_eplus_modify__run <- function(
     )
 }
 
-# Validate target EnergyPlus version scalar passed to tar_eplus_transition()
-tar_eplus_modify__assert_ver <- function(ver, call = rlang::caller_env()) {
-    valid <- length(ver) == 1L &&
-        !is.na(ver) &&
-        ((is.character(ver) && nzchar(ver)) ||
-            (is.numeric(ver) && is.finite(ver)) ||
-            inherits(ver, "numeric_version"))
-
-    if (!valid) {
-        eplustar__abort(
-            "{.arg ver} must be a single non-missing EnergyPlus version (character, numeric, or {.cls numeric_version}).",
-            class = "eplustar_invalid_arg",
-            call = call
-        )
-    }
-
-    ver
-}
-
 # Runtime execution body for tar_eplus_transition()
 tar_eplus_modify__transition <- function(
     idf,
@@ -294,7 +275,15 @@ tar_eplus_modify__transition <- function(
     copy_external,
     target_name
 ) {
-    ver <- tar_eplus_modify__assert_ver(ver)
+    valid_ver <- length(ver) == 1L &&
+        isTRUE(tryCatch(eplusr::is_idd_ver(ver), error = function(e) FALSE))
+    if (!valid_ver) {
+        eplustar__abort(
+            "{.arg ver} must be a single valid EnergyPlus IDD version.",
+            class = "eplustar_invalid_arg"
+        )
+    }
+
     dir_clean <- tar_eplus_modify__normalize_dir(dir)
     idf_path <- tar_eplus_modify__single_idf_path(idf)
 

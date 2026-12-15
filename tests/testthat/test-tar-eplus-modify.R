@@ -470,7 +470,7 @@ test_that("tar_eplus_modify() and tar_eplus_transition() reject invalid argument
         })
         expect_error(
             targets::tar_make(callr_function = NULL, reporter = "silent"),
-            "non-missing EnergyPlus version"
+            "valid EnergyPlus IDD version"
         )
     })
 })
