@@ -307,23 +307,6 @@ test_that("tar_eplus_errors() verifies real EnergyPlus job.json manifests end-to
 
 test_that("tar_eplus_data() and tar_eplus_tabular() extract real EnergyPlus SQL outputs when DuckDB sqlite is available", {
     ver <- avail_test_eplus()
-    has_sqlite <- requireNamespace("duckdb", quietly = TRUE) &&
-        isTRUE(tryCatch(
-            {
-                con <- duckdb::dbConnect(
-                    suppressMessages(duckdb::duckdb()),
-                    dbdir = ":memory:"
-                )
-                on.exit(
-                    duckdb::dbDisconnect(con, shutdown = TRUE),
-                    add = TRUE
-                )
-                duckdb::sql_exec("LOAD sqlite", conn = con)
-                TRUE
-            },
-            error = function(e) FALSE
-        ))
-    skip_if_not(has_sqlite, "DuckDB sqlite extension is not installed.")
     idf_src <- eplusr::path_eplus_example(ver, "1ZoneUncontrolled.idf")
     skip_if_not(
         file.exists(idf_src),
@@ -353,6 +336,22 @@ test_that("tar_eplus_data() and tar_eplus_tabular() extract real EnergyPlus SQL 
                 tar_eplus_tabular(tab_out, sim_base)
             )
         })
+
+        targets::tar_make(
+            names = "sim_base",
+            callr_function = NULL,
+            reporter = "silent"
+        )
+        sim_files <- targets::tar_read("sim_base")
+        sql_file <- sim_files[grepl("\\.sql$", sim_files)][[1L]]
+        has_sqlite <- isTRUE(tryCatch(
+            {
+                eplusr::eplus_sql(sql_file)$report_data_dict()
+                TRUE
+            },
+            error = function(e) FALSE
+        ))
+        skip_if_not(has_sqlite, "DuckDB sqlite extension is not installed.")
 
         targets::tar_make(callr_function = NULL, reporter = "silent")
         ts_out <- targets::tar_read("ts_out")
