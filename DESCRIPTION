@@ -34,6 +34,8 @@ Suggests:
     crew,
     testthat (>= 3.0.0),
     withr
+Remotes:
+    hongyuanjia/eplusr
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 Config/testthat/edition: 3

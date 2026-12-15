@@ -49,6 +49,14 @@ tar_eplus_format_parquet <- function(
             if (is.null(object)) {
                 return(NULL)
             }
+            if (!is.data.frame(object)) {
+                stop(
+                    "tar_eplus_format_parquet() requires a data.frame or data.table, not '",
+                    class(object)[[1L]],
+                    "'. Use format = \"rds\" for list targets.",
+                    call. = FALSE
+                )
+            }
             data.table::as.data.table(object)
         },
         copy = function(object) {

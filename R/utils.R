@@ -120,6 +120,16 @@ eplustar__eval_pattern <- function(pattern_sub, envir, tidy_eval) {
     ))
 }
 
+# Tidy-evaluate a list of substituted expressions while preserving NULL entries
+eplustar__tidy_eval_list <- function(exprs, envir, tidy_eval) {
+    lapply(exprs, function(x) {
+        if (is.null(x)) {
+            return(NULL)
+        }
+        targets::tar_tidy_eval(x, envir = envir, tidy_eval = tidy_eval)
+    })
+}
+
 # Reject format overrides in file-tracked target factories
 eplustar__assert_no_format_override <- function(
     dots,
@@ -160,6 +170,67 @@ eplustar__split_idf_files <- function(files) {
     )
 }
 
+# Extract and validate the single primary .idf/.imf file from a tracked vector
+eplustar__single_idf_path <- function(idf, call = rlang::caller_env()) {
+    if (
+        !checkmate::test_character(
+            idf,
+            any.missing = FALSE,
+            min.len = 1L,
+            min.chars = 1L
+        )
+    ) {
+        eplustar__abort(
+            "{.arg idf} must be a non-empty character vector of tracked model file paths.",
+            class = "eplustar_invalid_idf",
+            call = call
+        )
+    }
+
+    split_files <- eplustar__split_idf_files(idf)
+    primary <- eplustar__normalize_slashes(split_files$idf)
+    if (!length(primary)) {
+        eplustar__abort(
+            "No primary {.val .idf} or {.val .imf} file found in {.arg idf}.",
+            class = "eplustar_invalid_idf",
+            call = call
+        )
+    }
+
+    # Check existence before deduplicating so missing paths report cleanly
+    eplustar__assert_existing_files(primary, call = call)
+    primary <- eplustar__dedup_paths(primary)
+    if (length(primary) != 1L) {
+        eplustar__abort(
+            c(
+                "Expected a single primary {.val .idf} or {.val .imf} file, not {length(primary)}.",
+                "i" = "Use dynamic branching (e.g., {.code pattern = map(...)}) or {.fn tar_eplus_group} for multiple models."
+            ),
+            class = "eplustar_invalid_idf",
+            call = call
+        )
+    }
+
+    primary[[1L]]
+}
+
+# Validate and normalize a scalar directory path at runtime
+eplustar__normalize_dir <- function(dir, call = rlang::caller_env()) {
+    if (!checkmate::test_string(dir, na.ok = FALSE, min.chars = 1L)) {
+        eplustar__abort(
+            "{.arg dir} must be a single non-empty character directory path.",
+            class = "eplustar_invalid_arg",
+            call = call
+        )
+    }
+
+    dir_clean <- sub("/+$", "", eplustar__normalize_slashes(dir))
+    if (!nzchar(dir_clean)) {
+        dir_clean <- "/"
+    }
+    dir_clean
+}
+
 # Validate IDF/IMF path(s) and optionally collect existing external dependencies
 eplustar__collect_idf_files <- function(path, external = TRUE) {
     checkmate::assert_flag(external)
@@ -197,9 +268,13 @@ eplustar__collect_idf_files <- function(path, external = TRUE) {
     eplustar__dedup_paths(c(idf_paths, ext_paths))
 }
 
-# Validate EPW weather path(s) and return deduplicated portable paths
-eplustar__validate_epw_files <- function(path) {
-    eplustar__assert_existing_files(path)
+# Validate EPW weather path(s) and return portable paths
+eplustar__validate_epw_files <- function(
+    path,
+    dedup = TRUE,
+    call = rlang::caller_env()
+) {
+    eplustar__assert_existing_files(path, call = call)
 
     is_epw <- grepl("\\.epw$", path, ignore.case = TRUE)
     if (any(!is_epw)) {
@@ -213,11 +288,16 @@ eplustar__validate_epw_files <- function(path) {
                     rep("x", n_bad)
                 )
             ),
-            class = "eplustar_invalid_epw"
+            class = "eplustar_invalid_epw",
+            call = call
         )
     }
 
-    eplustar__dedup_paths(eplustar__normalize_slashes(path))
+    paths <- eplustar__normalize_slashes(path)
+    if (isTRUE(dedup)) {
+        return(eplustar__dedup_paths(paths))
+    }
+    paths
 }
 
 # Resolve the default targets storage format for tabular extraction targets
