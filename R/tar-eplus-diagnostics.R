@@ -114,22 +114,28 @@ tar_eplus_diagnostics__as_table <- function(raw, job) {
         return(tar_eplus_diagnostics__empty_table())
     }
 
-    populated <- err_list[has_rows]
-    case_names <- names(populated)
-    parts <- vector("list", length(populated))
-
-    for (i in seq_along(populated)) {
-        ef <- populated[[i]]
-        parts[[i]] <- data.table::data.table(
-            case = rep(as.character(case_names[[i]]), nrow(ef)),
-            index = as.integer(ef$index),
-            envir_index = as.integer(ef$envir_index),
-            envir = as.character(ef$envir),
-            level_index = as.integer(ef$level_index),
-            level = as.character(ef$level),
-            message = as.character(ef$message)
-        )
+    # rbindlist(idcol = "case") binds ErrFile data.tables directly in C, adding
+    # `case` while stripping ErrFile class/attributes; drop optional `num`
+    # (emitted only when Recurring Errors exist) so branch Parquet schemas match
+    out <- data.table::rbindlist(
+        err_list[has_rows],
+        idcol = "case",
+        use.names = TRUE,
+        fill = TRUE
+    )
+    cols <- c(
+        "case",
+        "index",
+        "envir_index",
+        "envir",
+        "level_index",
+        "level",
+        "message"
+    )
+    extra <- setdiff(names(out), cols)
+    if (length(extra)) {
+        data.table::set(out, j = extra, value = NULL)
     }
-
-    data.table::rbindlist(parts, use.names = TRUE)
+    data.table::setcolorder(out, cols)
+    out
 }
