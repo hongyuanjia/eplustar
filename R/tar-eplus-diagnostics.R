@@ -63,11 +63,7 @@ tar_eplus_diagnostics__summarize <- function(job) {
 
     err_list <- tar_eplus_diagnostics__unwrap(raw, job)
     n_err <- length(err_list)
-
-    case_names <- names(err_list)
-    if (is.null(case_names)) {
-        case_names <- character(0L)
-    }
+    case_names <- names(err_list) %||% character(0L)
 
     err_paths <- character(n_err)
     is_fatal <- logical(n_err)
@@ -77,7 +73,7 @@ tar_eplus_diagnostics__summarize <- function(job) {
         ef <- err_list[[i]]
         ep <- attr(ef, "path")
         if (is.character(ep) && length(ep) == 1L && nzchar(ep)) {
-            err_paths[[i]] <- eplustar__to_relative_wd(ep)
+            err_paths[[i]] <- ep
         }
         if (inherits(ef, "data.frame") && nrow(ef) > 0L) {
             lvl <- tolower(as.character(ef$level))
@@ -89,11 +85,18 @@ tar_eplus_diagnostics__summarize <- function(job) {
         }
     }
 
+    nz_paths <- err_paths[nzchar(err_paths)]
+    rel_paths <- if (length(nz_paths)) {
+        unique(eplustar__to_relative_wd(nz_paths))
+    } else {
+        character(0L)
+    }
+
     list(
         case_names = case_names,
         fatal_cases = unique(case_names[is_fatal]),
         severe_counts = severe_counts,
-        err_paths = unique(err_paths[nzchar(err_paths)]),
+        err_paths = rel_paths,
         read_error = NULL
     )
 }

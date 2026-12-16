@@ -9,19 +9,26 @@ tar_eplus_files__split_idf <- function(files) {
     )
 }
 
+# Filter existing regular files and return sorted unique project-relative paths
+tar_eplus_files__existing_relative <- function(paths) {
+    if (!length(paths)) {
+        return(character(0L))
+    }
+
+    keep <- !is.na(paths) &
+        nzchar(paths) &
+        file.exists(paths) &
+        !dir.exists(paths)
+    if (!any(keep)) {
+        return(character(0L))
+    }
+
+    sort(unique(eplustar__to_relative_wd(paths[keep])))
+}
+
 # Collect existing external dependency paths from an open Idf as sorted relative paths
 tar_eplus_files__extract_idf_deps <- function(idf) {
-    deps <- idf$external_deps(full = FALSE)
-    if (!length(deps)) {
-        return(character(0L))
-    }
-
-    deps <- deps[!is.na(deps) & nzchar(deps) & file.exists(deps)]
-    if (!length(deps)) {
-        return(character(0L))
-    }
-
-    sort(unique(eplustar__to_relative_wd(deps)))
+    tar_eplus_files__existing_relative(idf$external_deps(full = FALSE))
 }
 
 # Validate IDF/IMF path(s) and optionally collect existing external dependencies
@@ -292,17 +299,7 @@ tar_eplus_files__pack_manifest <- function(
         }
     }
 
-    existing <- character(0L)
-    if (length(out_files)) {
-        keep <- !is.na(out_files) &
-            nzchar(out_files) &
-            file.exists(out_files) &
-            !dir.exists(out_files)
-        if (any(keep)) {
-            existing <- sort(unique(eplustar__to_relative_wd(out_files[keep])))
-        }
-    }
-
+    existing <- tar_eplus_files__existing_relative(out_files)
     eplustar__dedup_paths(c(manifest_rel, existing))
 }
 

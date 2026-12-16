@@ -1,14 +1,10 @@
 # Count non-zero validation issue categories in an eplusr IdfValidity object
 tar_eplus_modify__validity_counts <- function(validity) {
-    nms <- names(validity)
-    counts <- integer(length(nms))
-    names(counts) <- nms
-
-    for (i in seq_along(nms)) {
-        item <- validity[[i]]
-        counts[[i]] <- if (is.data.frame(item)) nrow(item) else length(item)
-    }
-
+    counts <- vapply(
+        validity,
+        function(item) if (is.data.frame(item)) nrow(item) else length(item),
+        integer(1L)
+    )
     counts[counts > 0L]
 }
 
@@ -71,14 +67,19 @@ tar_eplus_modify__resolve_detached_externals <- function(idf, source_dir) {
         return(invisible(NULL))
     }
 
-    sub_dt <- data.table::copy(dt[keep])
-    candidates <- file.path(source_dir, sub_dt$value)
+    idx <- which(keep)
+    candidates <- file.path(source_dir, dt$value[idx])
     exists_mask <- file.exists(candidates) & !dir.exists(candidates)
     if (!any(exists_mask)) {
         return(invisible(NULL))
     }
 
-    sub_dt <- sub_dt[exists_mask]
+    # Slice the 4 update columns once for existing files before overwriting value
+    sub_dt <- dt[
+        idx[exists_mask],
+        c("id", "class", "index", "value"),
+        with = FALSE
+    ]
     resolved <- normalizePath(
         candidates[exists_mask],
         winslash = "/",
@@ -86,7 +87,7 @@ tar_eplus_modify__resolve_detached_externals <- function(idf, source_dir) {
     )
     data.table::set(sub_dt, j = "value", value = resolved)
     eplusr::with_silent(eplusr::without_checking(
-        idf$update(sub_dt[j = c("id", "class", "index", "value"), with = FALSE])
+        idf$update(sub_dt)
     ))
 
     invisible(NULL)

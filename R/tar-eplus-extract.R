@@ -21,6 +21,14 @@ tar_eplus_extract__merge_query <- function(
     c(dot_args, args)
 }
 
+# Return an existing data.table without copying; convert other data.frames
+tar_eplus_extract__ensure_dt <- function(x) {
+    if (data.table::is.data.table(x)) {
+        return(x)
+    }
+    data.table::as.data.table(x)
+}
+
 # Runtime body for tar_eplus_data()
 tar_eplus_extract__data <- function(job, key_value, variable, dot_args, args) {
     job_obj <- tar_eplus_extract__read_job(job)
@@ -34,7 +42,7 @@ tar_eplus_extract__data <- function(job, key_value, variable, dot_args, args) {
     }
 
     res <- do.call(job_obj$report_data, query)
-    data.table::as.data.table(res)
+    tar_eplus_extract__ensure_dt(res)
 }
 
 # Runtime body for tar_eplus_tabular()
@@ -44,10 +52,10 @@ tar_eplus_extract__tabular <- function(job, dot_args, args) {
 
     res <- do.call(job_obj$tabular_data, query)
     if (is.data.frame(res)) {
-        return(data.table::as.data.table(res))
+        return(tar_eplus_extract__ensure_dt(res))
     }
     if (is.list(res)) {
-        return(lapply(res, data.table::as.data.table))
+        return(lapply(res, tar_eplus_extract__ensure_dt))
     }
     res
 }
