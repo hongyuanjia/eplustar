@@ -256,20 +256,35 @@ project, list every required exact version in `.eplus-version` (one per line):
 
 Each simulation target verifies only its own scalar EnergyPlus version against
 the active whitelist—never binding the entire `.eplus-version` file as a
-combined input. You can also pin an explicit scalar `eplus` version per target:
+combined input:
 
 ```{r multi-version}
 list(
     tar_eplus_idf(idf_v24, "data-raw/office_v24_2.idf"),
     tar_eplus_transition(idf_v25, idf_v24, ver = "25.1.0"),
     tar_eplus_epw(weather_epw, "data-raw/beijing.epw"),
-    tar_eplus_run(sim_v24, idf_v24, weather_epw, eplus = "24.2.0"),
+    # Default (eplus = NULL): automatically resolves the IDF's own version (24.2)
+    # against the active EPLUSR_EPLUS_VERSIONS allowlist
+    tar_eplus_run(sim_v24, idf_v24, weather_epw),
+    # Optional explicit pinning: asserts the model matches 25.1 and pins 25.1.0
     tar_eplus_run(sim_v25, idf_v25, weather_epw, eplus = "25.1.0")
 )
 ```
 
-Adding a third EnergyPlus version (such as `25.2.0`) to `.eplus-version` later
-leaves `sim_v24` and `sim_v25` completely cached.
+- **Do you need to specify `eplus` explicitly?** Usually **no**. When
+  `eplus = NULL` (the default), `tar_eplus_run()` reads the model's declared
+  `Version` field (`24.2` for `idf_v24`, `25.1` for `idf_v25`), checks that
+  scalar version against the active `EPLUSR_EPLUS_VERSIONS` whitelist and
+  `EPLUSR_STRICT` policy via `eplusr::eplus_config()`, and runs the matching
+  EnergyPlus binary.
+- **When should you pass `eplus = "25.1.0"`?** Pass an explicit scalar version
+  when you want to (a) pin an exact patch release if multiple patches of the
+  same `major.minor` series are installed, or (b) add an explicit guard that
+  aborts with `eplustar_version_mismatch` if the upstream `.idf` does not match
+  the expected version. During `job$run()`, `EPLUSR_EPLUS_VERSIONS` is
+  transiently narrowed to that exact version and restored on exit.
+- Adding a third EnergyPlus version (such as `25.2.0`) to `.eplus-version`
+  later leaves `sim_v24` and `sim_v25` completely cached.
 
 ## 5. Grouped Multi-Prototype and Large-Scale Parametric Sweeps
 
@@ -285,6 +300,11 @@ leaves `sim_v24` and `sim_v25` completely cached.
 - **`tar_eplus_param()`** (`eplusr::param_job()`, default `snapshot = TRUE`):
   large sweeps of fast cases using `measure` + `args` or
   `param = function(pj) pj$param(...)` with `output = "bare"`.
+
+In every case, the simulation target produces a tracked file vector anchored by
+`job.json`, and downstream extraction targets (`tar_eplus_tabular()`,
+`tar_eplus_data()`, `tar_eplus_errors()`) read and verify that manifest to
+produce `data.table` outputs:
 
 ```{r group-and-param}
 list(
@@ -304,10 +324,82 @@ list(
         weather_epw,
         measure = set_cooling_sp,
         args = list(sp = seq(22, 28, by = 1)),
+        case_names = paste0("sp_", seq(22, 28, by = 1)),
         output = "bare"
+    ),
+    tar_eplus_tabular(
+        sweep_eui,
+        sweep_sim,
+        report_name = "AnnualBuildingUtilityPerformanceSummary",
+        table_name = "End Uses"
     )
 )
 ```
+
+What each target actually returns via `targets::tar_read()`:
+
+- **`proto_sim` (`tar_eplus_group()`)** — a `format = "file"` character vector
+  with `job.json` at index `1L`, followed by sorted output files across each
+  model's isolated subdirectory (no `EplusGroupJob` R6 object is stored):
+
+  ```r
+  targets::tar_read(proto_sim)
+  #> [1] "data/sim/proto_sim/job.json"
+  #> [2] "data/sim/proto_sim/office/office.err"
+  #> [3] "data/sim/proto_sim/office/office.mdd"
+  #> [4] "data/sim/proto_sim/office/office.rdd"
+  #> [5] "data/sim/proto_sim/office/office.sql"
+  #> [6] "data/sim/proto_sim/retail/retail.err"
+  #> [7] "data/sim/proto_sim/retail/retail.mdd"
+  #> [8] "data/sim/proto_sim/retail/retail.rdd"
+  #> [9] "data/sim/proto_sim/retail/retail.sql"
+  ```
+
+- **`proto_eui` (`tar_eplus_tabular()`)** — a plain long-format `data.table`
+  (cached as Apache Parquet in `_targets/objects/proto_eui`) with `index` and
+  `case` identifying each prototype in the group:
+
+  ```r
+  targets::tar_read(proto_eui)
+  #>    index   case                           report_name      report_for table_name column_name row_name  units  value
+  #>    <int> <char>                                <char>          <char>     <char>      <char>   <char> <char> <char>
+  #> 1:     1 office AnnualBuildingUtilityPerformanceSu... Entire Facility   End Uses Electricity  Heating     GJ  12.40
+  #> 2:     1 office AnnualBuildingUtilityPerformanceSu... Entire Facility   End Uses Electricity  Cooling     GJ  84.15
+  #> 3:     2 retail AnnualBuildingUtilityPerformanceSu... Entire Facility   End Uses Electricity  Heating     GJ  18.90
+  #> 4:     2 retail AnnualBuildingUtilityPerformanceSu... Entire Facility   End Uses Electricity  Cooling     GJ 112.60
+  ```
+
+- **`sweep_sim` (`tar_eplus_param()`)** — a `format = "file"` character vector
+  anchored by `job.json`, listing each case's `"bare"` outputs (`.err` and
+  `.sql`) plus the snapshotted generated models under `job_files/` (because
+  `tar_eplus_param()` defaults to `snapshot = TRUE`):
+
+  ```r
+  targets::tar_read(sweep_sim)
+  #>  [1] "data/sim/sweep_sim/job.json"
+  #>  [2] "data/sim/sweep_sim/job_files/model_store/sp_22.idf"
+  #>  ...
+  #>  [8] "data/sim/sweep_sim/job_files/model_store/sp_28.idf"
+  #>  [9] "data/sim/sweep_sim/sp_22/sp_22.err"
+  #> [10] "data/sim/sweep_sim/sp_22/sp_22.sql"
+  #>  ...
+  #> [22] "data/sim/sweep_sim/sp_28/sp_28.sql"
+  ```
+
+- **`sweep_eui` (`tar_eplus_tabular()` downstream of `sweep_sim`)** — the same
+  extraction factory works transparently on `tar_eplus_param()` targets,
+  returning one combined Parquet-backed `data.table` across all 7 parametric
+  cases (`sp_22` through `sp_28`) ready for plotting or statistical analysis:
+
+  ```r
+  targets::tar_read(sweep_eui)
+  #>     index   case                           report_name      report_for table_name column_name row_name  units  value
+  #>     <int> <char>                                <char>          <char>     <char>      <char>   <char> <char> <char>
+  #>  1:     1  sp_22 AnnualBuildingUtilityPerformanceSu... Entire Facility   End Uses Electricity  Cooling     GJ 102.30
+  #>  2:     2  sp_23 AnnualBuildingUtilityPerformanceSu... Entire Facility   End Uses Electricity  Cooling     GJ  95.80
+  #>  ...
+  #>  7:     7  sp_28 AnnualBuildingUtilityPerformanceSu... Entire Facility   End Uses Electricity  Cooling     GJ  68.10
+  ```
 
 ## 6. Failure Handling, `strict_severe`, and Diagnostic Auditing
 
