@@ -47,7 +47,30 @@ use_eplustar(
 )
 ```
 
-This creates a portable directory layout:
+Key arguments of `use_eplustar()`:
+
+- **`path`** (default `"."`): target directory for the Research Compendium.
+  Created recursively if it does not yet exist; aborts if `path` points to an
+  existing regular file.
+- **`eplus`** (default `NULL`): character or `numeric_version` vector of exact
+  `major.minor.patch` EnergyPlus version(s) written to `.eplus-version` (one
+  per line, validated via `eplusr::parse_eplus_ver()`). For multi-version
+  studies, pass a vector such as `c("24.2.0", "25.1.0")`. When `NULL`, defaults
+  to the newest installed version returned by `eplusr::avail_eplus()` (or
+  aborts if no EnergyPlus installation is detected).
+- **`r_version`** (default `NULL`): R version string (for example `"4.5.0"`)
+  recorded in `uvr.toml` and `README.md`. Defaults to the active R session
+  version.
+- **`env_manager`** (default `"uvr"`): selects the R environment manager
+  template—either `"uvr"` (generates `uvr.toml` and `uvr` setup/restore
+  commands) or `"renv"` (omits `uvr.toml` and populates `renv::init()` /
+  `renv::restore()` instructions in `README.md`).
+- **`overwrite`** (default `FALSE`): when `FALSE`, existing files are left
+  untouched and reported in `$skipped`; set `TRUE` to regenerate scaffold files.
+
+`use_eplustar()` invisibly returns a list (`path`, `created`, `skipped`,
+`eplus`, `r_version`, `env_manager`) and initializes this portable directory
+layout:
 
 ```text
 my-bes-study/
@@ -76,9 +99,33 @@ uvr run Rscript -e "eplusr::sync_eplus()"
 uvr run Rscript -e "targets::tar_make()"
 ```
 
-## 2. Pure Model Chaining and Version Upgrades
+## 2. Pure Model Chaining, Measures, and Version Upgrades
 
-Model preparation can be cached and validated independently of simulations:
+Model preparation can be cached and validated independently of simulations.
+Define pure measure functions in `R/measures.R` following `eplusr` conventions:
+each measure takes an `eplusr::Idf` as its first argument and returns the
+modified `Idf` (or mutates `idf` in place and returns `NULL`):
+
+```{r measures}
+# R/measures.R
+upgrade_envelope <- function(idf) {
+    idf$set(
+        `Material:NoMass` = list(
+            RoofInsulation = list(thermal_resistance = 5.5)
+        )
+    )
+    idf
+}
+
+apply_measured_schedules <- function(idf, scale = 1.0) {
+    idf$Building$set(north_axis = 0)
+    # Additional schedule adjustments using `scale` ...
+    idf
+}
+```
+
+Then chain `tar_eplus_idf()`, `tar_eplus_transition()`, and `tar_eplus_modify()`
+in `_targets.R`:
 
 ```{r pure-model}
 # _targets.R
@@ -133,20 +180,25 @@ list(
 - Editing any external file referenced by `raw_idf` (`Schedule:File` CSV,
   `Table:Lookup`, FMU, `PythonPlugin`, EPMacro `##include`) invalidates
   `raw_idf` and rebuilds downstream models automatically.
-- Editing `upgrade_envelope()` in `R/measures.R` invalidates `env_idf` and
-  `final_idf` while keeping `raw_idf` and `v25_idf` cached.
+- Because `tar_eplus_modify()` keeps the `fun` symbol directly in the target
+  command AST, editing `upgrade_envelope()` in `R/measures.R` invalidates
+  `env_idf` and `final_idf` while keeping `raw_idf` and `v25_idf` cached.
 
-## 3. Dynamic Branching Parametric Workflows
+## 3. Dynamic Branching and Parallel Execution with `crew`
 
 For small-to-medium parametric studies where each case benefits from individual
-caching and `crew` parallelism, combine `tar_eplus_modify()` and
-`tar_eplus_run()` with `pattern = map(...)`:
+caching and parallel workers, combine `tar_eplus_modify()` and `tar_eplus_run()`
+with `pattern = map(...)` and a [`crew`](https://wlandau.github.io/crew/)
+controller:
 
 ```{r dynamic-branching}
 library(targets)
 library(eplustar)
 
 tar_eplus_use(format_df = tar_eplus_format_parquet(compression = "zstd"))
+tar_option_set(
+    controller = crew::crew_controller_local(workers = 4)
+)
 tar_source()
 
 list(
@@ -185,20 +237,58 @@ list(
 )
 ```
 
-## 4. Grouped Multi-Prototype and Large-Scale Parametric Sweeps
+Because `tar_eplus_use()` exports the resolved EnergyPlus directories, version
+whitelist, and strict-mode flags through `EPLUSR_*` environment variables via
+`eplusr::sync_eplus()`, every `callr` or `crew` worker inherits the exact same
+EnergyPlus binaries automatically—and each dynamic branch writes to its own
+isolated subdirectory (`data/sim/sim_job_<hash>/`) so parallel workers never
+collide.
+
+## 4. Multi-Version EnergyPlus Studies
+
+To compare simulation results across multiple EnergyPlus releases in one
+project, list every required exact version in `.eplus-version` (one per line):
+
+```text
+24.2.0
+25.1.0
+```
+
+Each simulation target verifies only its own scalar EnergyPlus version against
+the active whitelist—never binding the entire `.eplus-version` file as a
+combined input. You can also pin an explicit scalar `eplus` version per target:
+
+```{r multi-version}
+list(
+    tar_eplus_idf(idf_v24, "data-raw/office_v24_2.idf"),
+    tar_eplus_transition(idf_v25, idf_v24, ver = "25.1.0"),
+    tar_eplus_epw(weather_epw, "data-raw/beijing.epw"),
+    tar_eplus_run(sim_v24, idf_v24, weather_epw, eplus = "24.2.0"),
+    tar_eplus_run(sim_v25, idf_v25, weather_epw, eplus = "25.1.0")
+)
+```
+
+Adding a third EnergyPlus version (such as `25.2.0`) to `.eplus-version` later
+leaves `sim_v24` and `sim_v25` completely cached.
+
+## 5. Grouped Multi-Prototype and Large-Scale Parametric Sweeps
 
 `eplustar` maintains 1-to-1 symmetry with `eplusr`'s three job engines:
 
 - **`tar_eplus_run()`** (`eplusr::eplus_job()`, default `snapshot = FALSE`):
   single cases and dynamic branches.
 - **`tar_eplus_group()`** (`eplusr::group_job()`, default `snapshot = FALSE`):
-  heterogeneous or cross-version batches in one target.
+  heterogeneous or cross-version batches in one target. Every model's
+  EnergyPlus version is verified against the active allowlist before running,
+  and duplicate unnamed model basenames are automatically disambiguated under
+  `separate = TRUE`.
 - **`tar_eplus_param()`** (`eplusr::param_job()`, default `snapshot = TRUE`):
   large sweeps of fast cases using `measure` + `args` or
   `param = function(pj) pj$param(...)` with `output = "bare"`.
 
 ```{r group-and-param}
 list(
+    tar_eplus_idf(seed_idf, "data-raw/office.idf"),
     tar_eplus_idf(proto_idfs, c("data-raw/office.idf", "data-raw/retail.idf")),
     tar_eplus_epw(weather_epw, "data-raw/beijing.epw"),
     tar_eplus_group(proto_sim, proto_idfs, weather_epw, output = "minimal"),
@@ -210,7 +300,7 @@ list(
     ),
     tar_eplus_param(
         sweep_sim,
-        proto_idfs[1L],
+        seed_idf,
         weather_epw,
         measure = set_cooling_sp,
         args = list(sp = seq(22, 28, by = 1)),
@@ -219,7 +309,67 @@ list(
 )
 ```
 
-## 5. Dual-Layer Self-Healing and Archival Verification
+## 6. Failure Handling, `strict_severe`, and Diagnostic Auditing
+
+By default, any simulation that exits non-zero, terminates abnormally, or
+reports a Fatal error aborts the target while preserving the `.err` file(s) on
+disk and printing their project-relative path(s) for post-mortem inspection:
+
+- Set `strict_severe = TRUE` on `tar_eplus_run()`, `tar_eplus_group()`, or
+  `tar_eplus_param()` to escalate EnergyPlus Severe errors to target failures.
+- Combine with `tar_option_set(error = "continue")` in large dynamic sweeps so
+  one failing branch does not block healthy branches from completing.
+- Audit warnings and severe messages across all completed cases with
+  `tar_eplus_errors()`, which normalizes single, grouped, and parametric
+  `ErrFile` outputs into one standardized 7-column `data.table`:
+
+```{r diagnostics}
+tar_option_set(error = "continue")
+
+list(
+    tar_eplus_run(sim_job, case_idf, weather_epw, strict_severe = TRUE, pattern = map(case_idf)),
+    tar_eplus_errors(sim_err, sim_job, info = FALSE, pattern = map(sim_job))
+)
+
+# targets::tar_read(sim_err) returns a plain 7-column data.table:
+#>       case index envir_index envir level_index   level                 message
+#>     <char> <int>       <int> <char>      <int>  <char>                  <char>
+#> 1: case_01     1           1    Run          1 Warning Weather file date ...
+```
+
+## 7. Storage Formats, Wide Tables, and Co-Simulation Backends
+
+- **Default Parquet + `data.table` storage**: Extraction factories default to
+  `options("eplustar.format_df")` or `tar_eplus_format_parquet()`, which writes
+  standard Apache Parquet files via `nanoparquet` (no `arrow` required) and
+  deep-copies `data.table` objects across in-memory target handoffs. Configure
+  the global default once via `tar_eplus_use(format_df = ...)` or
+  `options(eplustar.format_df = ...)`. In trusted non-interactive CI
+  environments, set `TAR_ASK = "false"` so `targets` does not prompt when
+  loading custom `tar_format()` stores.
+- **Wide tabular extraction (`wide = TRUE`)**: `tar_eplus_tabular(..., wide = TRUE)`
+  returns a named list of `data.table`s, which cannot be stored in tabular-only
+  formats like Parquet. Pair `wide = TRUE` with `"rds"`, `"qs"`, or any
+  list-capable custom `targets::tar_format()`:
+
+  ```{r wide-tabular}
+  tar_eplus_tabular(
+      end_uses_wide,
+      sim_job,
+      report_name = "AnnualBuildingUtilityPerformanceSummary",
+      table_name = "End Uses",
+      wide = TRUE,
+      format = "rds"
+  )
+  ```
+
+- **Co-simulation & R plugin backends**: Pass `backend` directly to
+  `tar_eplus_run()`, `tar_eplus_group()`, or `tar_eplus_param()` (for example
+  `"api"`, a callback `function(api, state)`, or `eplusr::eplus_plugin(...)`).
+  Because `backend` stays in the target command AST, editing your R controller
+  function automatically invalidates and re-runs dependent simulations.
+
+## 8. Dual-Layer Self-Healing and Archival Verification
 
 Every simulation target writes a portable `job.json` manifest at index `1L`
 (`relative = TRUE`, `hash = TRUE`, `root = getwd()`) alongside all output files
