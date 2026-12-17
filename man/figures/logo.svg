@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="1.73in" height="2in" viewBox="0 0 998 1152"
+     role="img" aria-labelledby="title desc">
+  <title id="title">eplustar</title>
+  <desc id="desc">Three connected location pins above matching buildings, with
+    three workflow branches converging below the eplustar wordmark.</desc>
+
+  <defs>
+    <!-- Reuse one pin silhouette for the three model branches. -->
+    <g id="pin">
+      <path d="M0 90 -38 24 A44 44 0 1 1 38 24Z"/>
+      <circle cy="2" r="20" fill="#fcf3e5"/>
+    </g>
+
+    <!-- Outlined lettering keeps the face and its offset identical without fonts. -->
+    <g id="eplus" fill-rule="evenodd">
+      <path d="M184 123H97C100 138 109 145 123 145
+               Q139 145 152 130L181 154Q158 184 119 184
+               C76 184 46 156 46 114S77 42 119 42
+               C162 42 187 70 184 123Z
+               M97 96H142C140 83 132 76 120 76S100 83 97 96Z"/>
+      <path transform="translate(4)" d="M191 46H236V58Q250 42 270 42
+               C301 42 324 71 324 112S301 182 270 182
+               Q251 182 236 167V213H191Z
+               M234 111C234 129 243 141 255 141
+               S276 129 276 111 267 81 255 81 234 93 234 111Z"/>
+      <path transform="translate(8)" d="M331 12H379V180H331Z"/>
+      <path transform="translate(8)" d="M391 46H439V123Q439 141 455 141
+               Q470 141 470 123V46H517V180H473V165
+               Q460 183 438 183C409 183 391 164 391 130Z"/>
+      <path transform="translate(14)" d="M521 161 541 131Q562 147 579 147
+               Q589 147 589 140C589 135 583 134 567 129
+               C539 121 525 109 525 86C525 58 548 42 580 42
+               Q611 42 635 60L617 90Q599 78 583 78
+               Q572 78 572 85C572 90 577 91 596 96
+               C624 103 636 116 636 137C636 167 613 184 580 184
+               Q548 184 521 161Z"/>
+    </g>
+    <g id="tar" transform="translate(19)" fill-rule="evenodd">
+      <path d="M639 47H650L655 20H699V47H724V83H699V124
+               Q699 139 711 139Q717 139 722 135V176
+               Q710 184 692 184Q650 184 650 141V83H639Z"/>
+      <path transform="translate(5)" d="M734 62Q756 42 791 42Q853 42 853 101V180H806V167
+               Q793 184 770 184C744 184 727 167 727 143
+               C727 114 748 98 782 98H806Q805 81 785 81
+               Q767 81 750 92Z
+               M806 123H797Q773 123 773 138Q773 150 786 150
+               C798 150 806 141 806 128Z"/>
+      <path transform="translate(6)" d="M863 46H910V63Q928 36 956 45V95
+               C932 87 911 93 911 120V180H863Z"/>
+    </g>
+  </defs>
+
+  <!-- Concentric regular hexagons give a uniform 40-unit rim. -->
+  <path fill="#033932" d="M499 0 997.831 288V864L499 1152 .169 864V288Z"/>
+  <path fill="#fcf3e5" d="M499 46.188 957.831 311.094V840.906L499 1105.812 40.169 840.906V311.094Z"/>
+
+  <g id="branches">
+    <path d="M259 354V285L499 122 739 285V354M499 122V282"
+          fill="none" stroke="#033932" stroke-width="20"/>
+    <circle cx="499" cy="122" r="45" fill="#e45700"/>
+    <use xlink:href="#pin" x="259" y="352" fill="#299169"/>
+    <use xlink:href="#pin" x="499" y="270" fill="#033932"/>
+    <use xlink:href="#pin" x="739" y="344" fill="#e45700"/>
+  </g>
+
+  <!-- The rooflines meet the pin tips. Overlap the facades to avoid hairline seams. -->
+  <g id="buildings">
+    <path fill="#299169" d="M127 475 379 412V641H127Z"/>
+    <path fill="#e45700" d="M619 464 871 401V641H619Z"/>
+    <path fill="#033932" d="M377 390.5 621 329.5V641H377Z"/>
+    <path fill="#fcf3e5" d="M299 476H329V584H299Z M539 398H569V502H539Z M785 463H815V573H785Z"/>
+  </g>
+
+  <g id="wordmark" transform="translate(29 652) scale(.91 .96)">
+    <use xlink:href="#eplus" x="6" y="10" fill="#99cbb3"/>
+    <use xlink:href="#tar" x="6" y="10" fill="#f5bc80"/>
+    <use xlink:href="#eplus" fill="#012d27"/>
+    <use xlink:href="#tar" fill="#e45700"/>
+  </g>
+
+  <g id="merge" fill="#033932">
+    <path d="M335 895 499 1021 663 895M499 895V1021"
+          fill="none" stroke="#033932" stroke-width="16"/>
+    <circle cx="335" cy="895" r="29"/>
+    <circle cx="499" cy="895" r="29"/>
+    <circle cx="663" cy="895" r="29"/>
+    <circle cx="499" cy="1021" r="41" fill="#e45700"/>
+  </g>
+</svg>

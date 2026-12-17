@@ -1,4 +1,4 @@
-# eplustar
+# eplustar <img src="man/figures/logo.svg" align="right" />
 
 <!-- badges: start -->
 [![R-CMD-check](https://github.com/hongyuanjia/eplustar/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/hongyuanjia/eplustar/actions/workflows/R-CMD-check.yaml)
