@@ -54,27 +54,12 @@
 <p><code>eplustar</code> provides Targetopia-style <a href="https://docs.ropensci.org/targets/" class="external-link"><code>targets</code></a> factories and Research Compendium scaffolding for reproducible <a href="https://energyplus.net/" class="external-link">EnergyPlus</a> building energy simulation workflows built on <a href="https://hongyuanjia.github.io/eplusr/" class="external-link"><code>eplusr</code></a>.</p>
 <p>Documentation: <a href="https://hongyuanjia.github.io/eplustar/">https://hongyuanjia.github.io/eplustar/</a></p>
 <div class="section level2">
-<h2 id="zero-r6-pipeline-data-flow">Zero-R6 Pipeline Data Flow<a class="anchor" aria-label="anchor" href="#zero-r6-pipeline-data-flow"></a>
+<h2 id="pipeline-data-flow">Pipeline Data Flow<a class="anchor" aria-label="anchor" href="#pipeline-data-flow"></a>
 </h2>
 <p><code>eplusr</code> core objects (<code>Idf</code>, <code>Epw</code>, <code>EplusJob</code>, <code>EplusGroupJob</code>, <code>ParametricJob</code>) are R6 reference objects backed by mutable internal <code>data.table</code> state. In <code>eplustar</code>, R6 objects live strictly inside target execution bodies and are never serialized across target boundaries:</p>
-<pre class="text"><code>.eplus-version ──▶ tar_eplus_use()           [binds EPLUSR_* env vars for callr/crew]
-
-data-raw/*.idf ──▶ tar_eplus_idf()           ──┐ format = "file"
-data-raw/*.epw ──▶ tar_eplus_epw()           ──┤ (path vectors: primary + external deps)
-                        │                      │
-                        ▼                      │
-              tar_eplus_transition()           │ format = "file"
-              tar_eplus_modify()               │ (isolated data/models/&lt;branch&gt;/)
-                        │                      │
-                        ▼                      ▼
-              tar_eplus_run() / _group() / _param()
-                        │  format = "file"
-                        │  c("data/sim/&lt;branch&gt;/job.json", outputs...)
-                        ▼
-              tar_eplus_data() / _tabular() / _errors()
-                        │  tar_eplus_format_parquet() (nanoparquet, no arrow)
-                        ▼
-                   data.table                 (value-semantic, copy-isolated)</code></pre>
+<div class="float">
+<img src="reference/figures/pipeline-data-flow.svg" alt="eplustar pipeline data flow"><div class="figcaption">eplustar pipeline data flow</div>
+</div>
 </div>
 <div class="section level2">
 <h2 id="function-overview">Function Overview<a class="anchor" aria-label="anchor" href="#function-overview"></a>
@@ -169,7 +154,7 @@ data-raw/*.epw ──▶ tar_eplus_epw()           ──┤ (path vectors: prim
 <h2 id="installation">Installation<a class="anchor" aria-label="anchor" href="#installation"></a>
 </h2>
 <p><code>eplustar</code> currently depends on the development version of <code>eplusr</code> (declared in <code>Remotes</code>, which <code>pak</code> resolves automatically):</p>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># install.packages("pak")</span></span>
 <span><span class="fu">pak</span><span class="fu">::</span><span class="fu"><a href="https://pak.r-lib.org/reference/pak.html" class="external-link">pak</a></span><span class="op">(</span><span class="st">"hongyuanjia/eplustar"</span><span class="op">)</span></span></code></pre></div>
 <p>Before running simulations, ensure the EnergyPlus version(s) declared in <code>.eplus-version</code> are installed locally (for example via <code><a href="https://hongyuanjia.github.io/eplusr/reference/sync_eplus.html" class="external-link">eplusr::sync_eplus()</a></code> or <code>eplusr::install_eplus("25.1.0")</code>).</p>
@@ -178,16 +163,16 @@ data-raw/*.epw ──▶ tar_eplus_epw()           ──┤ (path vectors: prim
 <h2 id="quick-start">Quick Start<a class="anchor" aria-label="anchor" href="#quick-start"></a>
 </h2>
 <p>Scaffold a new reproducible Research Compendium in one call:</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">eplustar</span><span class="fu">::</span><span class="fu"><a href="reference/use_eplustar.html">use_eplustar</a></span><span class="op">(</span><span class="st">"my-bes-study"</span>, eplus <span class="op">=</span> <span class="st">"25.1.0"</span><span class="op">)</span></span></code></pre></div>
 <p>Or define a pure measure in <code>R/measures.R</code> and wire the pipeline in <code>_targets.R</code>:</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># R/measures.R</span></span>
 <span><span class="va">set_north_axis</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">idf</span>, <span class="va">axis</span><span class="op">)</span> <span class="op">{</span></span>
 <span>    <span class="va">idf</span><span class="op">$</span><span class="va">Building</span><span class="op">$</span><span class="fu">set</span><span class="op">(</span>north_axis <span class="op">=</span> <span class="va">axis</span><span class="op">)</span></span>
 <span>    <span class="va">idf</span></span>
 <span><span class="op">}</span></span></code></pre></div>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># _targets.R</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://docs.ropensci.org/targets/" class="external-link">targets</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://hongyuanjia.github.io/eplustar/">eplustar</a></span><span class="op">)</span></span>

@@ -1,0 +1,172 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 442" width="1040" height="442" role="img" aria-labelledby="title desc">
+  <title id="title">eplustar Pipeline Data Flow</title>
+  <desc id="desc">Diagram showing how eplustar target factories exchange tracked file vectors and Parquet-backed data.table outputs across environment setup, input tracking, model chaining, simulation, result extraction, and project scaffolding.</desc>
+  <defs>
+    <style>
+      .font-sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+      .font-mono { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+      .badge-text { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; }
+      .fn-text { font-size: 13px; font-weight: 600; fill: #0f172a; }
+      .sub-text { font-size: 11.5px; fill: #475569; }
+      .edge-label { font-size: 11px; font-weight: 600; fill: #475569; }
+      .chip-text { font-size: 11px; font-weight: 500; }
+    </style>
+    <filter id="card-shadow" x="-4%" y="-6%" width="108%" height="116%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0f172a" flood-opacity="0.06"/>
+    </filter>
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 8.5 5 L 0 8.8 z" fill="#64748b"/>
+    </marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 8.5 5 L 0 8.8 z" fill="#0d9488"/>
+    </marker>
+    <marker id="arrow-indigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 8.5 5 L 0 8.8 z" fill="#6366f1"/>
+    </marker>
+    <marker id="arrow-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 8.5 5 L 0 8.8 z" fill="#7c3aed"/>
+    </marker>
+  </defs>
+
+  <!-- Canvas background (ensures crisp legibility on both GitHub light & dark themes) -->
+  <rect x="1" y="1" width="1038" height="440" rx="16" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1.5"/>
+
+  <!-- ==================== ROW 1: ENVIRONMENT & SCAFFOLD ==================== -->
+
+  <!-- .eplus-version pill -->
+  <g filter="url(#card-shadow)">
+    <rect x="24" y="34" width="144" height="62" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <text x="96" y="61" text-anchor="middle" class="font-mono" font-size="12.5" font-weight="600" fill="#334155">.eplus-version</text>
+    <text x="96" y="80" text-anchor="middle" class="font-sans sub-text">Pinned versions</text>
+  </g>
+
+  <!-- Arrow: .eplus-version -> Environment & Format -->
+  <line x1="168" y1="65" x2="200" y2="65" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow-slate)"/>
+
+  <!-- Group 1: Environment & Format (Indigo) -->
+  <g filter="url(#card-shadow)">
+    <rect x="206" y="20" width="520" height="90" rx="12" fill="#eef2ff" stroke="#6366f1" stroke-width="1.8"/>
+    <rect x="206" y="20" width="520" height="24" rx="12" fill="#4f46e5"/>
+    <rect x="206" y="34" width="520" height="10" fill="#4f46e5"/>
+    <text x="220" y="36" class="font-sans badge-text" fill="#ffffff">ENVIRONMENT &amp; STORAGE FORMAT</text>
+    <rect x="220" y="53" width="166" height="26" rx="6" fill="#ffffff" stroke="#c7d2fe" stroke-width="1"/>
+    <text x="303" y="70" text-anchor="middle" class="font-mono fn-text">tar_eplus_use()</text>
+    <rect x="398" y="53" width="234" height="26" rx="6" fill="#ffffff" stroke="#c7d2fe" stroke-width="1"/>
+    <text x="515" y="70" text-anchor="middle" class="font-mono fn-text">tar_eplus_format_parquet()</text>
+    <text x="220" y="99" class="font-sans sub-text">Binds EPLUSR_* for callr/crew workers · lightweight Parquet via nanoparquet</text>
+  </g>
+
+  <!-- Group 6: Project Scaffold (Rose) -->
+  <g filter="url(#card-shadow)">
+    <rect x="798" y="20" width="218" height="90" rx="12" fill="#fff1f2" stroke="#f43f5e" stroke-width="1.8"/>
+    <rect x="798" y="20" width="218" height="24" rx="12" fill="#e11d48"/>
+    <rect x="798" y="34" width="218" height="10" fill="#e11d48"/>
+    <text x="812" y="36" class="font-sans badge-text" fill="#ffffff">PROJECT SCAFFOLD</text>
+    <rect x="812" y="53" width="190" height="26" rx="6" fill="#ffffff" stroke="#fecdd3" stroke-width="1"/>
+    <text x="907" y="70" text-anchor="middle" class="font-mono fn-text">use_eplustar()</text>
+    <text x="907" y="99" text-anchor="middle" class="font-sans sub-text">Compendium (uvr / renv)</text>
+  </g>
+
+  <!-- Dashed config arrows from Environment & Format down to Simulation & Extraction -->
+  <path d="M 649 110 L 649 144" fill="none" stroke="#6366f1" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrow-indigo)"/>
+  <text x="640" y="133" text-anchor="end" class="font-mono" font-size="10.5" font-weight="600" fill="#4f46e5">EPLUSR_*</text>
+
+  <path d="M 702 110 L 702 128 L 907 128 L 907 144" fill="none" stroke="#6366f1" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrow-indigo)"/>
+  <text x="804" y="123" text-anchor="middle" class="font-mono" font-size="10.5" font-weight="600" fill="#4f46e5">eplustar.format_df</text>
+
+  <!-- ==================== ROW 2: 4-STAGE MAIN PIPELINE ==================== -->
+
+  <!-- Group 2: Input Tracking (Teal) -->
+  <g filter="url(#card-shadow)">
+    <rect x="24" y="150" width="218" height="168" rx="12" fill="#f0fdfa" stroke="#14b8a6" stroke-width="1.8"/>
+    <rect x="24" y="150" width="218" height="26" rx="12" fill="#0d9488"/>
+    <rect x="24" y="164" width="218" height="12" fill="#0d9488"/>
+    <text x="38" y="167" class="font-sans badge-text" fill="#ffffff">1. INPUT TRACKING</text>
+    <rect x="38" y="190" width="190" height="28" rx="6" fill="#ffffff" stroke="#99f6e4" stroke-width="1"/>
+    <text x="133" y="208" text-anchor="middle" class="font-mono fn-text">tar_eplus_idf()</text>
+    <rect x="38" y="226" width="190" height="28" rx="6" fill="#ffffff" stroke="#99f6e4" stroke-width="1"/>
+    <text x="133" y="244" text-anchor="middle" class="font-mono fn-text">tar_eplus_epw()</text>
+    <text x="133" y="280" text-anchor="middle" class="font-sans sub-text">Tracks .idf/.imf, external deps</text>
+    <text x="133" y="298" text-anchor="middle" class="font-sans sub-text">(CSV/FMU/Py) &amp; .epw files</text>
+  </g>
+
+  <!-- Group 3: Model Chaining (Amber) -->
+  <g filter="url(#card-shadow)">
+    <rect x="282" y="150" width="218" height="168" rx="12" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.8"/>
+    <rect x="282" y="150" width="218" height="26" rx="12" fill="#d97706"/>
+    <rect x="282" y="164" width="218" height="12" fill="#d97706"/>
+    <text x="296" y="167" class="font-sans badge-text" fill="#ffffff">2. MODEL CHAINING</text>
+    <rect x="296" y="190" width="190" height="28" rx="6" fill="#ffffff" stroke="#fde68a" stroke-width="1"/>
+    <text x="391" y="208" text-anchor="middle" class="font-mono fn-text">tar_eplus_transition()</text>
+    <rect x="296" y="226" width="190" height="28" rx="6" fill="#ffffff" stroke="#fde68a" stroke-width="1"/>
+    <text x="391" y="244" text-anchor="middle" class="font-mono fn-text">tar_eplus_modify()</text>
+    <text x="391" y="280" text-anchor="middle" class="font-sans sub-text">Pure R measures &amp; upgrades</text>
+    <text x="391" y="298" text-anchor="middle" class="font-mono chip-text" fill="#b45309">data/models/&lt;branch&gt;/</text>
+  </g>
+
+  <!-- Group 4: Simulation (Blue) -->
+  <g filter="url(#card-shadow)">
+    <rect x="540" y="150" width="218" height="168" rx="12" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.8"/>
+    <rect x="540" y="150" width="218" height="26" rx="12" fill="#2563eb"/>
+    <rect x="540" y="164" width="218" height="12" fill="#2563eb"/>
+    <text x="554" y="167" class="font-sans badge-text" fill="#ffffff">3. SIMULATION</text>
+    <rect x="554" y="186" width="190" height="25" rx="6" fill="#ffffff" stroke="#bfdbfe" stroke-width="1"/>
+    <text x="649" y="203" text-anchor="middle" class="font-mono fn-text">tar_eplus_run()</text>
+    <rect x="554" y="217" width="190" height="25" rx="6" fill="#ffffff" stroke="#bfdbfe" stroke-width="1"/>
+    <text x="649" y="234" text-anchor="middle" class="font-mono fn-text">tar_eplus_group()</text>
+    <rect x="554" y="248" width="190" height="25" rx="6" fill="#ffffff" stroke="#bfdbfe" stroke-width="1"/>
+    <text x="649" y="265" text-anchor="middle" class="font-mono fn-text">tar_eplus_param()</text>
+    <text x="649" y="299" text-anchor="middle" class="font-mono chip-text" fill="#1d4ed8">data/sim/&lt;branch&gt;/job.json</text>
+  </g>
+
+  <!-- Group 5: Result Extraction (Purple) -->
+  <g filter="url(#card-shadow)">
+    <rect x="798" y="150" width="218" height="168" rx="12" fill="#f5f3ff" stroke="#8b5cf6" stroke-width="1.8"/>
+    <rect x="798" y="150" width="218" height="26" rx="12" fill="#7c3aed"/>
+    <rect x="798" y="164" width="218" height="12" fill="#7c3aed"/>
+    <text x="812" y="167" class="font-sans badge-text" fill="#ffffff">4. RESULT EXTRACTION</text>
+    <rect x="812" y="186" width="190" height="25" rx="6" fill="#ffffff" stroke="#ddd6fe" stroke-width="1"/>
+    <text x="907" y="203" text-anchor="middle" class="font-mono fn-text">tar_eplus_data()</text>
+    <rect x="812" y="217" width="190" height="25" rx="6" fill="#ffffff" stroke="#ddd6fe" stroke-width="1"/>
+    <text x="907" y="234" text-anchor="middle" class="font-mono fn-text">tar_eplus_tabular()</text>
+    <rect x="812" y="248" width="190" height="25" rx="6" fill="#ffffff" stroke="#ddd6fe" stroke-width="1"/>
+    <text x="907" y="265" text-anchor="middle" class="font-mono fn-text">tar_eplus_errors()</text>
+    <text x="907" y="299" text-anchor="middle" class="font-mono chip-text" fill="#6d28d9">read_job(verify = "error")</text>
+  </g>
+
+  <!-- Horizontal pipeline connectors between the 4 main groups -->
+  <line x1="242" y1="222" x2="276" y2="222" stroke="#64748b" stroke-width="2" marker-end="url(#arrow-slate)"/>
+  <text x="262" y="213" text-anchor="middle" class="font-mono edge-label">file</text>
+
+  <line x1="500" y1="222" x2="534" y2="222" stroke="#64748b" stroke-width="2" marker-end="url(#arrow-slate)"/>
+  <text x="520" y="213" text-anchor="middle" class="font-mono edge-label">file</text>
+
+  <line x1="758" y1="222" x2="792" y2="222" stroke="#64748b" stroke-width="2" marker-end="url(#arrow-slate)"/>
+  <text x="778" y="213" text-anchor="middle" class="font-mono edge-label">file</text>
+
+  <!-- Bypass arrow: Input Tracking (.epw) -> Simulation -->
+  <path d="M 133 318 L 133 342 Q 133 350 141 350 L 641 350 Q 649 350 649 342 L 649 324" fill="none" stroke="#0d9488" stroke-width="1.8" marker-end="url(#arrow-teal)"/>
+  <rect x="303" y="339" width="176" height="22" rx="11" fill="#ccfbf1" stroke="#5eead4" stroke-width="1"/>
+  <text x="391" y="354" text-anchor="middle" class="font-mono" font-size="10.5" font-weight="600" fill="#0f766e">.epw (format = "file")</text>
+
+  <!-- ==================== ROW 3: OUTPUTS & BOUNDARY SUMMARY ==================== -->
+
+  <!-- Left legend strip explaining file-vector exchange -->
+  <g>
+    <rect x="24" y="376" width="734" height="46" rx="10" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.2"/>
+    <rect x="38" y="388" width="122" height="22" rx="6" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1"/>
+    <text x="99" y="403" text-anchor="middle" class="font-mono" font-size="11" font-weight="600" fill="#334155">format = "file"</text>
+    <text x="174" y="403" class="font-sans sub-text">Stages 1–3 exchange portable file-path vectors &amp; hashed job.json manifests (no R6 serialization).</text>
+  </g>
+
+  <!-- Arrow: Result Extraction -> data.table output (aligned vertically with Box 4) -->
+  <line x1="907" y1="318" x2="907" y2="368" stroke="#7c3aed" stroke-width="2" marker-end="url(#arrow-purple)"/>
+  <text x="917" y="348" class="font-mono" font-size="10.5" font-weight="600" fill="#6d28d9">Parquet</text>
+
+  <!-- Final Output: data.table (Emerald, aligned with Box 4) -->
+  <g filter="url(#card-shadow)">
+    <rect x="798" y="374" width="218" height="48" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="1.8"/>
+    <text x="907" y="395" text-anchor="middle" class="font-mono" font-size="13.5" font-weight="700" fill="#065f46">data.table</text>
+    <text x="907" y="412" text-anchor="middle" class="font-sans" font-size="11" fill="#047857">Value-semantic · copy-isolated</text>
+  </g>
+</svg>
