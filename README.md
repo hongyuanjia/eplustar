@@ -8,30 +8,11 @@
 
 Documentation: [https://hongyuanjia.github.io/eplustar/](https://hongyuanjia.github.io/eplustar/)
 
-## Zero-R6 Pipeline Data Flow
+## Pipeline Data Flow
 
 `eplusr` core objects (`Idf`, `Epw`, `EplusJob`, `EplusGroupJob`, `ParametricJob`) are R6 reference objects backed by mutable internal `data.table` state. In `eplustar`, R6 objects live strictly inside target execution bodies and are never serialized across target boundaries:
 
-```text
-.eplus-version ──▶ tar_eplus_use()           [binds EPLUSR_* env vars for callr/crew]
-
-data-raw/*.idf ──▶ tar_eplus_idf()           ──┐ format = "file"
-data-raw/*.epw ──▶ tar_eplus_epw()           ──┤ (path vectors: primary + external deps)
-                        │                      │
-                        ▼                      │
-              tar_eplus_transition()           │ format = "file"
-              tar_eplus_modify()               │ (isolated data/models/<branch>/)
-                        │                      │
-                        ▼                      ▼
-              tar_eplus_run() / _group() / _param()
-                        │  format = "file"
-                        │  c("data/sim/<branch>/job.json", outputs...)
-                        ▼
-              tar_eplus_data() / _tabular() / _errors()
-                        │  tar_eplus_format_parquet() (nanoparquet, no arrow)
-                        ▼
-                   data.table                 (value-semantic, copy-isolated)
-```
+![eplustar pipeline data flow](man/figures/pipeline-data-flow.svg)
 
 ## Function Overview
 
