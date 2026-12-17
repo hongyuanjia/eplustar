@@ -18,7 +18,7 @@ tar_eplus_errors(
   info = FALSE,
   ...,
   args = list(),
-  format = eplustar__default_format_df(),
+  format = tar_eplus_format__default(),
   pattern = NULL,
   tidy_eval = targets::tar_option_get("tidy_eval"),
   tar_args = list()

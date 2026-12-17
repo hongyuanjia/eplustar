@@ -3,9 +3,11 @@
 Targetopia factory mirroring
 [`eplusr::group_job()`](https://hongyuanjia.github.io/eplusr/reference/EplusGroupJob.html).
 Executes multiple independent or cross-version `.idf`/`.imf` models in
-one isolated directory (`dir/<branch_name>/`), enforces failure and
-optional `strict_severe` gates, saves a portable `job.json` manifest,
-and returns `c(manifest_path, output_files...)` under `format = "file"`.
+one isolated directory (`dir/<branch_name>/`), verifies every model's
+EnergyPlus version against active `EPLUSR_EPLUS_VERSIONS` /
+`EPLUSR_STRICT` rules, enforces failure and optional `strict_severe`
+gates, saves a portable `job.json` manifest, and returns
+`c(manifest_path, output_files...)` under `format = "file"`.
 
 ## Usage
 
@@ -108,7 +110,8 @@ tar_eplus_group(
 
   Additional arguments passed to
   [`targets::tar_target_raw()`](https://docs.ropensci.org/targets/reference/tar_target.html)
-  (except `format`, which is fixed to `"file"`).
+  (except reserved arguments `name`, `command`, `pattern`, and `format`,
+  which is fixed to `"file"`).
 
 ## Value
 

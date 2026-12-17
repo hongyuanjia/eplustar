@@ -12,12 +12,12 @@ Source:
 
 Jia H (2026). *eplustar: Reproducible 'EnergyPlus' Workflows with
 'targets'*. R package version 0.0.0.9000,
-<https://github.com/hongyuanjia/eplustar>.
+<https://hongyuanjia.github.io/eplustar/>.
 
     @Manual{,
       title = {eplustar: Reproducible 'EnergyPlus' Workflows with 'targets'},
       author = {Hongyuan Jia},
       year = {2026},
       note = {R package version 0.0.0.9000},
-      url = {https://github.com/hongyuanjia/eplustar},
+      url = {https://hongyuanjia.github.io/eplustar/},
     }

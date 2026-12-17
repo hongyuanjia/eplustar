@@ -145,7 +145,8 @@ tar_eplus_param(
 
   Additional arguments passed to
   [`targets::tar_target_raw()`](https://docs.ropensci.org/targets/reference/tar_target.html)
-  (except `format`, which is fixed to `"file"`).
+  (except reserved arguments `name`, `command`, `pattern`, and `format`,
+  which is fixed to `"file"`).
 
 ## Value
 

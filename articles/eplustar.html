@@ -89,14 +89,53 @@ standard Apache Parquet files via
 </h2>
 <p>Start a new study with <code><a href="../reference/use_eplustar.html">use_eplustar()</a></code>:</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/hongyuanjia/eplustar" class="external-link">eplustar</a></span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://hongyuanjia.github.io/eplustar/">eplustar</a></span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="../reference/use_eplustar.html">use_eplustar</a></span><span class="op">(</span></span>
 <span>    path <span class="op">=</span> <span class="st">"my-bes-study"</span>,</span>
 <span>    eplus <span class="op">=</span> <span class="st">"25.1.0"</span>,</span>
 <span>    env_manager <span class="op">=</span> <span class="st">"uvr"</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<p>This creates a portable directory layout:</p>
+<p>Key arguments of <code><a href="../reference/use_eplustar.html">use_eplustar()</a></code>:</p>
+<ul>
+<li>
+<strong><code>path</code></strong> (default <code>"."</code>):
+target directory for the Research Compendium. Created recursively if it
+does not yet exist; aborts if <code>path</code> points to an existing
+regular file.</li>
+<li>
+<strong><code>eplus</code></strong> (default <code>NULL</code>):
+character or <code>numeric_version</code> vector of exact
+<code>major.minor.patch</code> EnergyPlus version(s) written to
+<code>.eplus-version</code> (one per line, validated via
+<code><a href="https://hongyuanjia.github.io/eplusr/reference/parse_eplus_ver.html" class="external-link">eplusr::parse_eplus_ver()</a></code>). For multi-version studies, pass
+a vector such as <code>c("24.2.0", "25.1.0")</code>. When
+<code>NULL</code>, defaults to the newest installed version returned by
+<code><a href="https://hongyuanjia.github.io/eplusr/reference/use_eplus.html" class="external-link">eplusr::avail_eplus()</a></code> (or aborts if no EnergyPlus
+installation is detected).</li>
+<li>
+<strong><code>r_version</code></strong> (default <code>NULL</code>):
+R version string (for example <code>"4.5.0"</code>) recorded in
+<code>uvr.toml</code> and <code>README.md</code>. Defaults to the active
+R session version.</li>
+<li>
+<strong><code>env_manager</code></strong> (default
+<code>"uvr"</code>): selects the R environment manager template—either
+<code>"uvr"</code> (generates <code>uvr.toml</code> and <code>uvr</code>
+setup/restore commands) or <code>"renv"</code> (omits
+<code>uvr.toml</code> and populates <code>renv::init()</code> /
+<code>renv::restore()</code> instructions in
+<code>README.md</code>).</li>
+<li>
+<strong><code>overwrite</code></strong> (default
+<code>FALSE</code>): when <code>FALSE</code>, existing files are left
+untouched and reported in <code>$skipped</code>; set <code>TRUE</code>
+to regenerate scaffold files.</li>
+</ul>
+<p><code><a href="../reference/use_eplustar.html">use_eplustar()</a></code> invisibly returns a list
+(<code>path</code>, <code>created</code>, <code>skipped</code>,
+<code>eplus</code>, <code>r_version</code>, <code>env_manager</code>)
+and initializes this portable directory layout:</p>
 <pre class="text"><code>my-bes-study/
 ├── .eplus-version      # Pinned exact EnergyPlus version(s)
 ├── .gitignore          # Ignores .eplus/, data/models/, data/sim/
@@ -121,14 +160,37 @@ commands:</p>
 <span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a><span class="ex">uvr</span> run Rscript <span class="at">-e</span> <span class="st">"targets::tar_make()"</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="pure-model-chaining-and-version-upgrades">2. Pure Model Chaining and Version Upgrades<a class="anchor" aria-label="anchor" href="#pure-model-chaining-and-version-upgrades"></a>
+<h2 id="pure-model-chaining-measures-and-version-upgrades">2. Pure Model Chaining, Measures, and Version Upgrades<a class="anchor" aria-label="anchor" href="#pure-model-chaining-measures-and-version-upgrades"></a>
 </h2>
 <p>Model preparation can be cached and validated independently of
-simulations:</p>
+simulations. Define pure measure functions in <code>R/measures.R</code>
+following <code>eplusr</code> conventions: each measure takes an
+<code><a href="https://hongyuanjia.github.io/eplusr/reference/Idf.html" class="external-link">eplusr::Idf</a></code> as its first argument and returns the modified
+<code>Idf</code> (or mutates <code>idf</code> in place and returns
+<code>NULL</code>):</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># R/measures.R</span></span>
+<span><span class="va">upgrade_envelope</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">idf</span><span class="op">)</span> <span class="op">{</span></span>
+<span>    <span class="va">idf</span><span class="op">$</span><span class="fu">set</span><span class="op">(</span></span>
+<span>        `Material:NoMass` <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
+<span>            RoofInsulation <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>thermal_resistance <span class="op">=</span> <span class="fl">5.5</span><span class="op">)</span></span>
+<span>        <span class="op">)</span></span>
+<span>    <span class="op">)</span></span>
+<span>    <span class="va">idf</span></span>
+<span><span class="op">}</span></span>
+<span></span>
+<span><span class="va">apply_measured_schedules</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">idf</span>, <span class="va">scale</span> <span class="op">=</span> <span class="fl">1.0</span><span class="op">)</span> <span class="op">{</span></span>
+<span>    <span class="va">idf</span><span class="op">$</span><span class="va">Building</span><span class="op">$</span><span class="fu">set</span><span class="op">(</span>north_axis <span class="op">=</span> <span class="fl">0</span><span class="op">)</span></span>
+<span>    <span class="co"># Additional schedule adjustments using `scale` ...</span></span>
+<span>    <span class="va">idf</span></span>
+<span><span class="op">}</span></span></code></pre></div>
+<p>Then chain <code><a href="../reference/tar_eplus_idf.html">tar_eplus_idf()</a></code>,
+<code><a href="../reference/tar_eplus_transition.html">tar_eplus_transition()</a></code>, and <code><a href="../reference/tar_eplus_modify.html">tar_eplus_modify()</a></code>
+in <code>_targets.R</code>:</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># _targets.R</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://docs.ropensci.org/targets/" class="external-link">targets</a></span><span class="op">)</span></span>
-<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/hongyuanjia/eplustar" class="external-link">eplustar</a></span><span class="op">)</span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://hongyuanjia.github.io/eplustar/">eplustar</a></span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="../reference/tar_eplus_use.html">tar_eplus_use</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://docs.ropensci.org/targets/reference/tar_source.html" class="external-link">tar_source</a></span><span class="op">(</span><span class="op">)</span></span>
@@ -159,7 +221,7 @@ targets (<code>format = "file"</code>) whose R value is a
 <strong>character vector of portable relative file paths</strong>
 (primary <code>.idf</code> first, followed by sorted existing external
 dependencies):</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">targets</span><span class="fu">::</span><span class="fu"><a href="https://docs.ropensci.org/targets/reference/tar_read.html" class="external-link">tar_read</a></span><span class="op">(</span><span class="va">v25_idf</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "data/models/v25_idf/v25_idf.idf" "data/models/v25_idf/sched.csv"</span></span>
 <span></span>
@@ -186,24 +248,30 @@ vector.</p>
 <code>PythonPlugin</code>, EPMacro <code>##include</code>) invalidates
 <code>raw_idf</code> and rebuilds downstream models
 automatically.</p></li>
-<li><p>Editing <code>upgrade_envelope()</code> in
-<code>R/measures.R</code> invalidates <code>env_idf</code> and
-<code>final_idf</code> while keeping <code>raw_idf</code> and
-<code>v25_idf</code> cached.</p></li>
+<li><p>Because <code><a href="../reference/tar_eplus_modify.html">tar_eplus_modify()</a></code> keeps the
+<code>fun</code> symbol directly in the target command AST, editing
+<code>upgrade_envelope()</code> in <code>R/measures.R</code> invalidates
+<code>env_idf</code> and <code>final_idf</code> while keeping
+<code>raw_idf</code> and <code>v25_idf</code> cached.</p></li>
 </ul>
 </div>
 <div class="section level2">
-<h2 id="dynamic-branching-parametric-workflows">3. Dynamic Branching Parametric Workflows<a class="anchor" aria-label="anchor" href="#dynamic-branching-parametric-workflows"></a>
+<h2 id="dynamic-branching-and-parallel-execution-with-crew">3. Dynamic Branching and Parallel Execution with
+<code>crew</code><a class="anchor" aria-label="anchor" href="#dynamic-branching-and-parallel-execution-with-crew"></a>
 </h2>
 <p>For small-to-medium parametric studies where each case benefits from
-individual caching and <code>crew</code> parallelism, combine
+individual caching and parallel workers, combine
 <code><a href="../reference/tar_eplus_modify.html">tar_eplus_modify()</a></code> and <code><a href="../reference/tar_eplus_run.html">tar_eplus_run()</a></code> with
-<code>pattern = map(...)</code>:</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code>pattern = map(...)</code> and a <a href="https://wlandau.github.io/crew/" class="external-link"><code>crew</code></a>
+controller:</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://docs.ropensci.org/targets/" class="external-link">targets</a></span><span class="op">)</span></span>
-<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/hongyuanjia/eplustar" class="external-link">eplustar</a></span><span class="op">)</span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://hongyuanjia.github.io/eplustar/">eplustar</a></span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="../reference/tar_eplus_use.html">tar_eplus_use</a></span><span class="op">(</span>format_df <span class="op">=</span> <span class="fu"><a href="../reference/tar_eplus_format_parquet.html">tar_eplus_format_parquet</a></span><span class="op">(</span>compression <span class="op">=</span> <span class="st">"zstd"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://docs.ropensci.org/targets/reference/tar_option_set.html" class="external-link">tar_option_set</a></span><span class="op">(</span></span>
+<span>    controller <span class="op">=</span> <span class="fu">crew</span><span class="fu">::</span><span class="fu"><a href="https://wlandau.github.io/crew/reference/crew_controller_local.html" class="external-link">crew_controller_local</a></span><span class="op">(</span>workers <span class="op">=</span> <span class="fl">4</span><span class="op">)</span></span>
+<span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://docs.ropensci.org/targets/reference/tar_source.html" class="external-link">tar_source</a></span><span class="op">(</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
@@ -240,9 +308,65 @@ individual caching and <code>crew</code> parallelism, combine
 <span>    <span class="op">)</span>,</span>
 <span>    <span class="fu"><a href="../reference/tar_eplus_errors.html">tar_eplus_errors</a></span><span class="op">(</span><span class="va">sim_err</span>, <span class="va">sim_job</span>, pattern <span class="op">=</span> <span class="fu">map</span><span class="op">(</span><span class="va">sim_job</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
+<p>Because <code><a href="../reference/tar_eplus_use.html">tar_eplus_use()</a></code> exports the resolved EnergyPlus
+directories, version whitelist, and strict-mode flags through
+<code>EPLUSR_*</code> environment variables via
+<code><a href="https://hongyuanjia.github.io/eplusr/reference/sync_eplus.html" class="external-link">eplusr::sync_eplus()</a></code>, every <code>callr</code> or
+<code>crew</code> worker inherits the exact same EnergyPlus binaries
+automatically—and each dynamic branch writes to its own isolated
+subdirectory (<code>data/sim/sim_job_&lt;hash&gt;/</code>) so parallel
+workers never collide.</p>
 </div>
 <div class="section level2">
-<h2 id="grouped-multi-prototype-and-large-scale-parametric-sweeps">4. Grouped Multi-Prototype and Large-Scale Parametric Sweeps<a class="anchor" aria-label="anchor" href="#grouped-multi-prototype-and-large-scale-parametric-sweeps"></a>
+<h2 id="multi-version-energyplus-studies">4. Multi-Version EnergyPlus Studies<a class="anchor" aria-label="anchor" href="#multi-version-energyplus-studies"></a>
+</h2>
+<p>To compare simulation results across multiple EnergyPlus releases in
+one project, list every required exact version in
+<code>.eplus-version</code> (one per line):</p>
+<pre class="text"><code>24.2.0
+25.1.0</code></pre>
+<p>Each simulation target verifies only its own scalar EnergyPlus
+version against the active whitelist—never binding the entire
+<code>.eplus-version</code> file as a combined input:</p>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
+<span>    <span class="fu"><a href="../reference/tar_eplus_idf.html">tar_eplus_idf</a></span><span class="op">(</span><span class="va">idf_v24</span>, <span class="st">"data-raw/office_v24_2.idf"</span><span class="op">)</span>,</span>
+<span>    <span class="fu"><a href="../reference/tar_eplus_transition.html">tar_eplus_transition</a></span><span class="op">(</span><span class="va">idf_v25</span>, <span class="va">idf_v24</span>, ver <span class="op">=</span> <span class="st">"25.1.0"</span><span class="op">)</span>,</span>
+<span>    <span class="fu"><a href="../reference/tar_eplus_epw.html">tar_eplus_epw</a></span><span class="op">(</span><span class="va">weather_epw</span>, <span class="st">"data-raw/beijing.epw"</span><span class="op">)</span>,</span>
+<span>    <span class="co"># Default (eplus = NULL): automatically resolves the IDF's own version (24.2)</span></span>
+<span>    <span class="co"># against the active EPLUSR_EPLUS_VERSIONS allowlist</span></span>
+<span>    <span class="fu"><a href="../reference/tar_eplus_run.html">tar_eplus_run</a></span><span class="op">(</span><span class="va">sim_v24</span>, <span class="va">idf_v24</span>, <span class="va">weather_epw</span><span class="op">)</span>,</span>
+<span>    <span class="co"># Optional explicit pinning: asserts the model matches 25.1 and pins 25.1.0</span></span>
+<span>    <span class="fu"><a href="../reference/tar_eplus_run.html">tar_eplus_run</a></span><span class="op">(</span><span class="va">sim_v25</span>, <span class="va">idf_v25</span>, <span class="va">weather_epw</span>, eplus <span class="op">=</span> <span class="st">"25.1.0"</span><span class="op">)</span></span>
+<span><span class="op">)</span></span></code></pre></div>
+<ul>
+<li>
+<strong>Do you need to specify <code>eplus</code>
+explicitly?</strong> Usually <strong>no</strong>. When
+<code>eplus = NULL</code> (the default), <code><a href="../reference/tar_eplus_run.html">tar_eplus_run()</a></code>
+reads the model’s declared <code>Version</code> field (<code>24.2</code>
+for <code>idf_v24</code>, <code>25.1</code> for <code>idf_v25</code>),
+checks that scalar version against the active
+<code>EPLUSR_EPLUS_VERSIONS</code> whitelist and
+<code>EPLUSR_STRICT</code> policy via
+<code><a href="https://hongyuanjia.github.io/eplusr/reference/use_eplus.html" class="external-link">eplusr::eplus_config()</a></code>, and runs the matching EnergyPlus
+binary.</li>
+<li>
+<strong>When should you pass <code>eplus = "25.1.0"</code>?</strong>
+Pass an explicit scalar version when you want to (a) pin an exact patch
+release if multiple patches of the same <code>major.minor</code> series
+are installed, or (b) add an explicit guard that aborts with
+<code>eplustar_version_mismatch</code> if the upstream <code>.idf</code>
+does not match the expected version. During <code>job$run()</code>,
+<code>EPLUSR_EPLUS_VERSIONS</code> is transiently narrowed to that exact
+version and restored on exit.</li>
+<li>Adding a third EnergyPlus version (such as <code>25.2.0</code>) to
+<code>.eplus-version</code> later leaves <code>sim_v24</code> and
+<code>sim_v25</code> completely cached.</li>
+</ul>
+</div>
+<div class="section level2">
+<h2 id="grouped-multi-prototype-and-large-scale-parametric-sweeps">5. Grouped Multi-Prototype and Large-Scale Parametric Sweeps<a class="anchor" aria-label="anchor" href="#grouped-multi-prototype-and-large-scale-parametric-sweeps"></a>
 </h2>
 <p><code>eplustar</code> maintains 1-to-1 symmetry with
 <code>eplusr</code>’s three job engines:</p>
@@ -255,7 +379,9 @@ individual caching and <code>crew</code> parallelism, combine
 <strong><code><a href="../reference/tar_eplus_group.html">tar_eplus_group()</a></code></strong>
 (<code><a href="https://hongyuanjia.github.io/eplusr/reference/EplusGroupJob.html" class="external-link">eplusr::group_job()</a></code>, default
 <code>snapshot = FALSE</code>): heterogeneous or cross-version batches
-in one target.</li>
+in one target. Every model’s EnergyPlus version is verified against the
+active allowlist before running, and duplicate unnamed model basenames
+are automatically disambiguated under <code>separate = TRUE</code>.</li>
 <li>
 <strong><code><a href="../reference/tar_eplus_param.html">tar_eplus_param()</a></code></strong>
 (<code><a href="https://hongyuanjia.github.io/eplusr/reference/ParametricJob.html" class="external-link">eplusr::param_job()</a></code>, default
@@ -264,8 +390,14 @@ in one target.</li>
 <code>param = function(pj) pj$param(...)</code> with
 <code>output = "bare"</code>.</li>
 </ul>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<p>In every case, the simulation target produces a tracked file vector
+anchored by <code>job.json</code>, and downstream extraction targets
+(<code><a href="../reference/tar_eplus_tabular.html">tar_eplus_tabular()</a></code>, <code><a href="../reference/tar_eplus_data.html">tar_eplus_data()</a></code>,
+<code><a href="../reference/tar_eplus_errors.html">tar_eplus_errors()</a></code>) read and verify that manifest to
+produce <code>data.table</code> outputs:</p>
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
+<span>    <span class="fu"><a href="../reference/tar_eplus_idf.html">tar_eplus_idf</a></span><span class="op">(</span><span class="va">seed_idf</span>, <span class="st">"data-raw/office.idf"</span><span class="op">)</span>,</span>
 <span>    <span class="fu"><a href="../reference/tar_eplus_idf.html">tar_eplus_idf</a></span><span class="op">(</span><span class="va">proto_idfs</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"data-raw/office.idf"</span>, <span class="st">"data-raw/retail.idf"</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>    <span class="fu"><a href="../reference/tar_eplus_epw.html">tar_eplus_epw</a></span><span class="op">(</span><span class="va">weather_epw</span>, <span class="st">"data-raw/beijing.epw"</span><span class="op">)</span>,</span>
 <span>    <span class="fu"><a href="../reference/tar_eplus_group.html">tar_eplus_group</a></span><span class="op">(</span><span class="va">proto_sim</span>, <span class="va">proto_idfs</span>, <span class="va">weather_epw</span>, output <span class="op">=</span> <span class="st">"minimal"</span><span class="op">)</span>,</span>
@@ -277,16 +409,175 @@ in one target.</li>
 <span>    <span class="op">)</span>,</span>
 <span>    <span class="fu"><a href="../reference/tar_eplus_param.html">tar_eplus_param</a></span><span class="op">(</span></span>
 <span>        <span class="va">sweep_sim</span>,</span>
-<span>        <span class="va">proto_idfs</span><span class="op">[</span><span class="fl">1L</span><span class="op">]</span>,</span>
+<span>        <span class="va">seed_idf</span>,</span>
 <span>        <span class="va">weather_epw</span>,</span>
 <span>        measure <span class="op">=</span> <span class="va">set_cooling_sp</span>,</span>
 <span>        args <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>sp <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">22</span>, <span class="fl">28</span>, by <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>        case_names <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"sp_"</span>, <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">22</span>, <span class="fl">28</span>, by <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>        output <span class="op">=</span> <span class="st">"bare"</span></span>
+<span>    <span class="op">)</span>,</span>
+<span>    <span class="fu"><a href="../reference/tar_eplus_tabular.html">tar_eplus_tabular</a></span><span class="op">(</span></span>
+<span>        <span class="va">sweep_eui</span>,</span>
+<span>        <span class="va">sweep_sim</span>,</span>
+<span>        report_name <span class="op">=</span> <span class="st">"AnnualBuildingUtilityPerformanceSummary"</span>,</span>
+<span>        table_name <span class="op">=</span> <span class="st">"End Uses"</span></span>
 <span>    <span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
+<p>What each target actually returns via
+<code><a href="https://docs.ropensci.org/targets/reference/tar_read.html" class="external-link">targets::tar_read()</a></code>:</p>
+<ul>
+<li>
+<p><strong><code>proto_sim</code>
+(<code><a href="../reference/tar_eplus_group.html">tar_eplus_group()</a></code>)</strong> — a
+<code>format = "file"</code> character vector with <code>job.json</code>
+at index <code>1L</code>, followed by sorted output files across each
+model’s isolated subdirectory (no <code>EplusGroupJob</code> R6 object
+is stored):</p>
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu">targets</span><span class="fu">::</span><span class="fu"><a href="https://docs.ropensci.org/targets/reference/tar_read.html" class="external-link">tar_read</a></span><span class="op">(</span><span class="va">proto_sim</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] "data/sim/proto_sim/job.json"</span></span>
+<span><span class="co">#&gt; [2] "data/sim/proto_sim/office/office.err"</span></span>
+<span><span class="co">#&gt; [3] "data/sim/proto_sim/office/office.mdd"</span></span>
+<span><span class="co">#&gt; [4] "data/sim/proto_sim/office/office.rdd"</span></span>
+<span><span class="co">#&gt; [5] "data/sim/proto_sim/office/office.sql"</span></span>
+<span><span class="co">#&gt; [6] "data/sim/proto_sim/retail/retail.err"</span></span>
+<span><span class="co">#&gt; [7] "data/sim/proto_sim/retail/retail.mdd"</span></span>
+<span><span class="co">#&gt; [8] "data/sim/proto_sim/retail/retail.rdd"</span></span>
+<span><span class="co">#&gt; [9] "data/sim/proto_sim/retail/retail.sql"</span></span></code></pre></div>
+</li>
+<li>
+<p><strong><code>proto_eui</code>
+(<code><a href="../reference/tar_eplus_tabular.html">tar_eplus_tabular()</a></code>)</strong> — a plain long-format
+<code>data.table</code> (cached as Apache Parquet in
+<code>_targets/objects/proto_eui</code>) with <code>index</code> and
+<code>case</code> identifying each prototype in the group:</p>
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu">targets</span><span class="fu">::</span><span class="fu"><a href="https://docs.ropensci.org/targets/reference/tar_read.html" class="external-link">tar_read</a></span><span class="op">(</span><span class="va">proto_eui</span><span class="op">)</span></span>
+<span><span class="co">#&gt;    index   case                           report_name      report_for table_name column_name row_name  units  value</span></span>
+<span><span class="co">#&gt;    &lt;int&gt; &lt;char&gt;                                &lt;char&gt;          &lt;char&gt;     &lt;char&gt;      &lt;char&gt;   &lt;char&gt; &lt;char&gt; &lt;char&gt;</span></span>
+<span><span class="co">#&gt; 1:     1 office AnnualBuildingUtilityPerformanceSu... Entire Facility   End Uses Electricity  Heating     GJ  12.40</span></span>
+<span><span class="co">#&gt; 2:     1 office AnnualBuildingUtilityPerformanceSu... Entire Facility   End Uses Electricity  Cooling     GJ  84.15</span></span>
+<span><span class="co">#&gt; 3:     2 retail AnnualBuildingUtilityPerformanceSu... Entire Facility   End Uses Electricity  Heating     GJ  18.90</span></span>
+<span><span class="co">#&gt; 4:     2 retail AnnualBuildingUtilityPerformanceSu... Entire Facility   End Uses Electricity  Cooling     GJ 112.60</span></span></code></pre></div>
+</li>
+<li>
+<p><strong><code>sweep_sim</code>
+(<code><a href="../reference/tar_eplus_param.html">tar_eplus_param()</a></code>)</strong> — a
+<code>format = "file"</code> character vector anchored by
+<code>job.json</code>, listing each case’s <code>"bare"</code> outputs
+(<code>.err</code> and <code>.sql</code>) plus the snapshotted generated
+models under <code>job_files/</code> (because
+<code><a href="../reference/tar_eplus_param.html">tar_eplus_param()</a></code> defaults to
+<code>snapshot = TRUE</code>):</p>
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu">targets</span><span class="fu">::</span><span class="fu"><a href="https://docs.ropensci.org/targets/reference/tar_read.html" class="external-link">tar_read</a></span><span class="op">(</span><span class="va">sweep_sim</span><span class="op">)</span></span>
+<span><span class="co">#&gt;  [1] "data/sim/sweep_sim/job.json"</span></span>
+<span><span class="co">#&gt;  [2] "data/sim/sweep_sim/job_files/model_store/sp_22.idf"</span></span>
+<span><span class="co">#&gt;  ...</span></span>
+<span><span class="co">#&gt;  [8] "data/sim/sweep_sim/job_files/model_store/sp_28.idf"</span></span>
+<span><span class="co">#&gt;  [9] "data/sim/sweep_sim/sp_22/sp_22.err"</span></span>
+<span><span class="co">#&gt; [10] "data/sim/sweep_sim/sp_22/sp_22.sql"</span></span>
+<span><span class="co">#&gt;  ...</span></span>
+<span><span class="co">#&gt; [22] "data/sim/sweep_sim/sp_28/sp_28.sql"</span></span></code></pre></div>
+</li>
+<li>
+<p><strong><code>sweep_eui</code> (<code><a href="../reference/tar_eplus_tabular.html">tar_eplus_tabular()</a></code>
+downstream of <code>sweep_sim</code>)</strong> — the same extraction
+factory works transparently on <code><a href="../reference/tar_eplus_param.html">tar_eplus_param()</a></code> targets,
+returning one combined Parquet-backed <code>data.table</code> across all
+7 parametric cases (<code>sp_22</code> through <code>sp_28</code>) ready
+for plotting or statistical analysis:</p>
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu">targets</span><span class="fu">::</span><span class="fu"><a href="https://docs.ropensci.org/targets/reference/tar_read.html" class="external-link">tar_read</a></span><span class="op">(</span><span class="va">sweep_eui</span><span class="op">)</span></span>
+<span><span class="co">#&gt;     index   case                           report_name      report_for table_name column_name row_name  units  value</span></span>
+<span><span class="co">#&gt;     &lt;int&gt; &lt;char&gt;                                &lt;char&gt;          &lt;char&gt;     &lt;char&gt;      &lt;char&gt;   &lt;char&gt; &lt;char&gt; &lt;char&gt;</span></span>
+<span><span class="co">#&gt;  1:     1  sp_22 AnnualBuildingUtilityPerformanceSu... Entire Facility   End Uses Electricity  Cooling     GJ 102.30</span></span>
+<span><span class="co">#&gt;  2:     2  sp_23 AnnualBuildingUtilityPerformanceSu... Entire Facility   End Uses Electricity  Cooling     GJ  95.80</span></span>
+<span><span class="co">#&gt;  ...</span></span>
+<span><span class="co">#&gt;  7:     7  sp_28 AnnualBuildingUtilityPerformanceSu... Entire Facility   End Uses Electricity  Cooling     GJ  68.10</span></span></code></pre></div>
+</li>
+</ul>
 </div>
 <div class="section level2">
-<h2 id="dual-layer-self-healing-and-archival-verification">5. Dual-Layer Self-Healing and Archival Verification<a class="anchor" aria-label="anchor" href="#dual-layer-self-healing-and-archival-verification"></a>
+<h2 id="failure-handling-strict_severe-and-diagnostic-auditing">6. Failure Handling, <code>strict_severe</code>, and Diagnostic
+Auditing<a class="anchor" aria-label="anchor" href="#failure-handling-strict_severe-and-diagnostic-auditing"></a>
+</h2>
+<p>By default, any simulation that exits non-zero, terminates
+abnormally, or reports a Fatal error aborts the target while preserving
+the <code>.err</code> file(s) on disk and printing their
+project-relative path(s) for post-mortem inspection:</p>
+<ul>
+<li>Set <code>strict_severe = TRUE</code> on
+<code><a href="../reference/tar_eplus_run.html">tar_eplus_run()</a></code>, <code><a href="../reference/tar_eplus_group.html">tar_eplus_group()</a></code>, or
+<code><a href="../reference/tar_eplus_param.html">tar_eplus_param()</a></code> to escalate EnergyPlus Severe errors to
+target failures.</li>
+<li>Combine with <code>tar_option_set(error = "continue")</code> in
+large dynamic sweeps so one failing branch does not block healthy
+branches from completing.</li>
+<li>Audit warnings and severe messages across all completed cases with
+<code><a href="../reference/tar_eplus_errors.html">tar_eplus_errors()</a></code>, which normalizes single, grouped, and
+parametric <code>ErrFile</code> outputs into one standardized 7-column
+<code>data.table</code>:</li>
+</ul>
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://docs.ropensci.org/targets/reference/tar_option_set.html" class="external-link">tar_option_set</a></span><span class="op">(</span>error <span class="op">=</span> <span class="st">"continue"</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
+<span>    <span class="fu"><a href="../reference/tar_eplus_run.html">tar_eplus_run</a></span><span class="op">(</span><span class="va">sim_job</span>, <span class="va">case_idf</span>, <span class="va">weather_epw</span>, strict_severe <span class="op">=</span> <span class="cn">TRUE</span>, pattern <span class="op">=</span> <span class="fu">map</span><span class="op">(</span><span class="va">case_idf</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>    <span class="fu"><a href="../reference/tar_eplus_errors.html">tar_eplus_errors</a></span><span class="op">(</span><span class="va">sim_err</span>, <span class="va">sim_job</span>, info <span class="op">=</span> <span class="cn">FALSE</span>, pattern <span class="op">=</span> <span class="fu">map</span><span class="op">(</span><span class="va">sim_job</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># targets::tar_read(sim_err) returns a plain 7-column data.table:</span></span>
+<span><span class="co">#&gt;       case index envir_index envir level_index   level                 message</span></span>
+<span><span class="co">#&gt;     &lt;char&gt; &lt;int&gt;       &lt;int&gt; &lt;char&gt;      &lt;int&gt;  &lt;char&gt;                  &lt;char&gt;</span></span>
+<span><span class="co">#&gt; 1: case_01     1           1    Run          1 Warning Weather file date ...</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="storage-formats-wide-tables-and-co-simulation-backends">7. Storage Formats, Wide Tables, and Co-Simulation Backends<a class="anchor" aria-label="anchor" href="#storage-formats-wide-tables-and-co-simulation-backends"></a>
+</h2>
+<ul>
+<li><p><strong>Default Parquet + <code>data.table</code>
+storage</strong>: Extraction factories default to
+<code>options("eplustar.format_df")</code> or
+<code><a href="../reference/tar_eplus_format_parquet.html">tar_eplus_format_parquet()</a></code>, which writes standard Apache
+Parquet files via <code>nanoparquet</code> (no <code>arrow</code>
+required) and deep-copies <code>data.table</code> objects across
+in-memory target handoffs. Configure the global default once via
+<code>tar_eplus_use(format_df = ...)</code> or
+<code>options(eplustar.format_df = ...)</code>. In trusted
+non-interactive CI environments, set <code>TAR_ASK = "false"</code> so
+<code>targets</code> does not prompt when loading custom
+<code><a href="https://docs.ropensci.org/targets/reference/tar_format.html" class="external-link">tar_format()</a></code> stores.</p></li>
+<li>
+<p><strong>Wide tabular extraction
+(<code>wide = TRUE</code>)</strong>:
+<code>tar_eplus_tabular(..., wide = TRUE)</code> returns a named list of
+<code>data.table</code>s, which cannot be stored in tabular-only formats
+like Parquet. Pair <code>wide = TRUE</code> with <code>"rds"</code>,
+<code>"qs"</code>, or any list-capable custom
+<code><a href="https://docs.ropensci.org/targets/reference/tar_format.html" class="external-link">targets::tar_format()</a></code>:</p>
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/tar_eplus_tabular.html">tar_eplus_tabular</a></span><span class="op">(</span></span>
+<span>    <span class="va">end_uses_wide</span>,</span>
+<span>    <span class="va">sim_job</span>,</span>
+<span>    report_name <span class="op">=</span> <span class="st">"AnnualBuildingUtilityPerformanceSummary"</span>,</span>
+<span>    table_name <span class="op">=</span> <span class="st">"End Uses"</span>,</span>
+<span>    wide <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>    format <span class="op">=</span> <span class="st">"rds"</span></span>
+<span><span class="op">)</span></span></code></pre></div>
+</li>
+<li><p><strong>Co-simulation &amp; R plugin backends</strong>: Pass
+<code>backend</code> directly to <code><a href="../reference/tar_eplus_run.html">tar_eplus_run()</a></code>,
+<code><a href="../reference/tar_eplus_group.html">tar_eplus_group()</a></code>, or <code><a href="../reference/tar_eplus_param.html">tar_eplus_param()</a></code> (for
+example <code>"api"</code>, a callback
+<code>function(api, state)</code>, or
+<code>eplusr::eplus_plugin(...)</code>). Because <code>backend</code>
+stays in the target command AST, editing your R controller function
+automatically invalidates and re-runs dependent simulations.</p></li>
+</ul>
+</div>
+<div class="section level2">
+<h2 id="dual-layer-self-healing-and-archival-verification">8. Dual-Layer Self-Healing and Archival Verification<a class="anchor" aria-label="anchor" href="#dual-layer-self-healing-and-archival-verification"></a>
 </h2>
 <p>Every simulation target writes a portable <code>job.json</code>
 manifest at index <code>1L</code> (<code>relative = TRUE</code>,
