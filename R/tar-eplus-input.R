@@ -23,7 +23,8 @@
 #' @param tidy_eval Logical scalar indicating whether to apply tidy evaluation
 #'   to `path` and `pattern`. Defaults to `targets::tar_option_get("tidy_eval")`.
 #' @param ... Additional arguments passed to [targets::tar_target_raw()] (except
-#'   `format`, which is fixed to `"file"`).
+#'   reserved arguments `name`, `command`, `pattern`, and `format`, which is
+#'   fixed to `"file"`).
 #'
 #' @return A `tar_target` object (from [targets::tar_target_raw()]) whose value
 #'   is a character vector of tracked file paths with `format = "file"`.
@@ -46,38 +47,23 @@ tar_eplus_idf <- function(
     tidy_eval = targets::tar_option_get("tidy_eval"),
     ...
 ) {
-    name <- eplustar__validate_target_name(substitute(name))
-
+    if (missing(path)) {
+        eplustar__abort(
+            "{.arg path} is required.",
+            class = "eplustar_invalid_arg"
+        )
+    }
     checkmate::assert_flag(external)
-    checkmate::assert_flag(tidy_eval)
-    eplustar__assert_no_format_override(list(...))
 
-    envir <- targets::tar_option_get("envir")
-    path_expr <- targets::tar_tidy_eval(
-        substitute(path),
-        envir = envir,
-        tidy_eval = tidy_eval
-    )
-    pattern_expr <- eplustar__eval_pattern(
-        substitute(pattern),
-        envir = envir,
-        tidy_eval = tidy_eval
-    )
-
-    # Invoke internal collector via namespace lookup so targets still tracks
-    # upstream symbols in path_expr while keeping helpers unexported
-    command <- as.expression(rlang::call2(
-        rlang::expr(asNamespace("eplustar")$eplustar__collect_idf_files),
-        path = path_expr,
-        external = external
-    ))
-
-    targets::tar_target_raw(
-        name = name,
-        command = command,
-        pattern = pattern_expr,
-        format = "file",
-        ...
+    tar_eplus_target__build(
+        name_sub = substitute(name),
+        runner_name = "tar_eplus_files__collect_idf",
+        exprs = list(path = substitute(path)),
+        literals = list(external = external),
+        pattern_sub = substitute(pattern),
+        fixed_format = "file",
+        tidy_eval = tidy_eval,
+        extra_args = tar_eplus_target__capture_dots(...)
     )
 }
 
@@ -96,7 +82,8 @@ tar_eplus_idf <- function(
 #' @param tidy_eval Logical scalar indicating whether to apply tidy evaluation
 #'   to `path` and `pattern`. Defaults to `targets::tar_option_get("tidy_eval")`.
 #' @param ... Additional arguments passed to [targets::tar_target_raw()] (except
-#'   `format`, which is fixed to `"file"`).
+#'   reserved arguments `name`, `command`, `pattern`, and `format`, which is
+#'   fixed to `"file"`).
 #'
 #' @return A `tar_target` object (from [targets::tar_target_raw()]) whose value
 #'   is a character vector of validated `.epw` file paths with `format = "file"`.
@@ -117,33 +104,20 @@ tar_eplus_epw <- function(
     tidy_eval = targets::tar_option_get("tidy_eval"),
     ...
 ) {
-    name <- eplustar__validate_target_name(substitute(name))
+    if (missing(path)) {
+        eplustar__abort(
+            "{.arg path} is required.",
+            class = "eplustar_invalid_arg"
+        )
+    }
 
-    checkmate::assert_flag(tidy_eval)
-    eplustar__assert_no_format_override(list(...))
-
-    envir <- targets::tar_option_get("envir")
-    path_expr <- targets::tar_tidy_eval(
-        substitute(path),
-        envir = envir,
-        tidy_eval = tidy_eval
-    )
-    pattern_expr <- eplustar__eval_pattern(
-        substitute(pattern),
-        envir = envir,
-        tidy_eval = tidy_eval
-    )
-
-    command <- as.expression(rlang::call2(
-        rlang::expr(asNamespace("eplustar")$eplustar__validate_epw_files),
-        path = path_expr
-    ))
-
-    targets::tar_target_raw(
-        name = name,
-        command = command,
-        pattern = pattern_expr,
-        format = "file",
-        ...
+    tar_eplus_target__build(
+        name_sub = substitute(name),
+        runner_name = "tar_eplus_files__validate_epw",
+        exprs = list(path = substitute(path)),
+        pattern_sub = substitute(pattern),
+        fixed_format = "file",
+        tidy_eval = tidy_eval,
+        extra_args = tar_eplus_target__capture_dots(...)
     )
 }

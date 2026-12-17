@@ -67,7 +67,7 @@ tar_eplus_use <- function(
     checkmate::assert_flag(strict)
     checkmate::assert_flag(install)
     if (!is.null(format_df)) {
-        checkmate::assert_string(format_df, na.ok = FALSE, min.chars = 1L)
+        tar_eplus_format__assert_valid(format_df, arg = "format_df")
     }
 
     res <- tar_eplus_use__sync_eplus(
@@ -78,7 +78,7 @@ tar_eplus_use <- function(
     )
 
     if (!is.null(format_df)) {
-        options(eplustar.format_df = format_df)
+        tar_eplus_format__set_default(format_df)
     }
 
     invisible(res)

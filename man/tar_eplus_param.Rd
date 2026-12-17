@@ -90,7 +90,8 @@ to target arguments and \code{pattern}. Defaults to
 \code{targets::tar_option_get("tidy_eval")}.}
 
 \item{...}{Additional arguments passed to \code{\link[targets:tar_target_raw]{targets::tar_target_raw()}} (except
-\code{format}, which is fixed to \code{"file"}).}
+reserved arguments \code{name}, \code{command}, \code{pattern}, and \code{format}, which is
+fixed to \code{"file"}).}
 }
 \value{
 A \code{tar_target} object whose value is a character vector of tracked

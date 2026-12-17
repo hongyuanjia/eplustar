@@ -16,7 +16,8 @@ Description: Targetopia-style 'targets' factories and project scaffolding for
     verification, and extracts results as 'data.table' objects without
     serializing 'R6' objects across target boundaries.
 License: MIT + file LICENSE
-URL: https://github.com/hongyuanjia/eplustar
+URL: https://hongyuanjia.github.io/eplustar/,
+    https://github.com/hongyuanjia/eplustar
 BugReports: https://github.com/hongyuanjia/eplustar/issues
 Depends:
     R (>= 4.2.0)

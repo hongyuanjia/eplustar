@@ -1,14 +1,10 @@
 # Count non-zero validation issue categories in an eplusr IdfValidity object
 tar_eplus_modify__validity_counts <- function(validity) {
-    nms <- names(validity)
-    counts <- integer(length(nms))
-    names(counts) <- nms
-
-    for (i in seq_along(nms)) {
-        item <- validity[[i]]
-        counts[[i]] <- if (is.data.frame(item)) nrow(item) else length(item)
-    }
-
+    counts <- vapply(
+        validity,
+        function(item) if (is.data.frame(item)) nrow(item) else length(item),
+        integer(1L)
+    )
     counts[counts > 0L]
 }
 
@@ -71,14 +67,19 @@ tar_eplus_modify__resolve_detached_externals <- function(idf, source_dir) {
         return(invisible(NULL))
     }
 
-    sub_dt <- data.table::copy(dt[keep])
-    candidates <- file.path(source_dir, sub_dt$value)
+    idx <- which(keep)
+    candidates <- file.path(source_dir, dt$value[idx])
     exists_mask <- file.exists(candidates) & !dir.exists(candidates)
     if (!any(exists_mask)) {
         return(invisible(NULL))
     }
 
-    sub_dt <- sub_dt[exists_mask]
+    # Slice the 4 update columns once for existing files before overwriting value
+    sub_dt <- dt[
+        idx[exists_mask],
+        c("id", "class", "index", "value"),
+        with = FALSE
+    ]
     resolved <- normalizePath(
         candidates[exists_mask],
         winslash = "/",
@@ -86,7 +87,7 @@ tar_eplus_modify__resolve_detached_externals <- function(idf, source_dir) {
     )
     data.table::set(sub_dt, j = "value", value = resolved)
     eplusr::with_silent(eplusr::without_checking(
-        idf$update(sub_dt[, c("id", "class", "index", "value"), with = FALSE])
+        idf$update(sub_dt)
     ))
 
     invisible(NULL)
@@ -138,7 +139,7 @@ tar_eplus_modify__save_and_collect <- function(
     )
 
     primary <- eplustar__to_relative_wd(out_path)
-    ext_paths <- eplustar__extract_idf_deps(idf)
+    ext_paths <- tar_eplus_files__extract_idf_deps(idf)
     eplustar__dedup_paths(c(primary, ext_paths))
 }
 
@@ -167,7 +168,7 @@ tar_eplus_modify__run <- function(
     }
 
     dir_clean <- eplustar__normalize_dir(dir)
-    idf_path <- eplustar__single_idf_path(idf)
+    idf_path <- tar_eplus_files__single_idf(idf)
 
     # Keep the R6 Idf strictly within this call frame so nothing crosses targets
     idf_obj <- eplusr::read_idf(idf_path)
@@ -221,7 +222,7 @@ tar_eplus_modify__transition <- function(
     }
 
     dir_clean <- eplustar__normalize_dir(dir)
-    idf_path <- eplustar__single_idf_path(idf)
+    idf_path <- tar_eplus_files__single_idf(idf)
 
     idf_obj <- eplusr::read_idf(idf_path)
     idf_out <- eplusr::transition(
@@ -239,73 +240,6 @@ tar_eplus_modify__transition <- function(
         save_format = save_format,
         copy_external = copy_external,
         target_name = target_name
-    )
-}
-
-# Shared Targetopia builder for file-tracked model transformation factories
-tar_eplus_modify__build_target <- function(
-    name,
-    runner_expr,
-    idf_sub,
-    extra_exprs,
-    dir_sub,
-    validate,
-    save_format,
-    copy_external,
-    pattern_sub,
-    tidy_eval,
-    dots,
-    call = rlang::caller_env()
-) {
-    checkmate::assert_flag(copy_external)
-    checkmate::assert_flag(tidy_eval)
-    eplustar__assert_no_format_override(dots, call = call)
-
-    envir <- targets::tar_option_get("envir")
-    idf_expr <- targets::tar_tidy_eval(
-        idf_sub,
-        envir = envir,
-        tidy_eval = tidy_eval
-    )
-    eval_extras <- eplustar__tidy_eval_list(
-        extra_exprs,
-        envir = envir,
-        tidy_eval = tidy_eval
-    )
-    dir_expr <- targets::tar_tidy_eval(
-        dir_sub,
-        envir = envir,
-        tidy_eval = tidy_eval
-    )
-    pattern_expr <- eplustar__eval_pattern(
-        pattern_sub,
-        envir = envir,
-        tidy_eval = tidy_eval
-    )
-
-    # Preserve user expressions in the command AST for targets static analysis
-    command <- as.expression(rlang::call2(
-        runner_expr,
-        idf = idf_expr,
-        !!!eval_extras,
-        dir = dir_expr,
-        validate = validate,
-        save_format = save_format,
-        copy_external = copy_external,
-        target_name = name
-    ))
-
-    do.call(
-        targets::tar_target_raw,
-        c(
-            list(
-                name = name,
-                command = command,
-                pattern = pattern_expr,
-                format = "file"
-            ),
-            dots
-        )
     )
 }
 
@@ -357,7 +291,8 @@ tar_eplus_modify__build_target <- function(
 #'   to `idf`, `fun`, `args`, `dir`, and `pattern`. Defaults to
 #'   `targets::tar_option_get("tidy_eval")`.
 #' @param ... Additional arguments passed to [targets::tar_target_raw()] (except
-#'   `format`, which is fixed to `"file"`).
+#'   reserved arguments `name`, `command`, `pattern`, and `format`, which is
+#'   fixed to `"file"`).
 #'
 #' @return A `tar_target` object (from [targets::tar_target_raw()]) whose value
 #'   is a character vector of tracked output file paths with `format = "file"`
@@ -392,8 +327,6 @@ tar_eplus_modify <- function(
     tidy_eval = targets::tar_option_get("tidy_eval"),
     ...
 ) {
-    name <- eplustar__validate_target_name(substitute(name))
-
     if (missing(idf)) {
         eplustar__abort(
             "{.arg idf} is required.",
@@ -406,21 +339,27 @@ tar_eplus_modify <- function(
             class = "eplustar_invalid_arg"
         )
     }
+    checkmate::assert_flag(copy_external)
 
-    tar_eplus_modify__build_target(
-        name = name,
-        runner_expr = rlang::expr(
-            asNamespace("eplustar")$tar_eplus_modify__run
+    tar_eplus_target__build(
+        name_sub = substitute(name),
+        runner_name = "tar_eplus_modify__run",
+        exprs = list(
+            idf = substitute(idf),
+            fun = substitute(fun),
+            args = substitute(args),
+            dir = substitute(dir)
         ),
-        idf_sub = substitute(idf),
-        extra_exprs = list(fun = substitute(fun), args = substitute(args)),
-        dir_sub = substitute(dir),
-        validate = match.arg(validate),
-        save_format = match.arg(save_format),
-        copy_external = copy_external,
+        literals = list(
+            validate = match.arg(validate),
+            save_format = match.arg(save_format),
+            copy_external = copy_external
+        ),
         pattern_sub = substitute(pattern),
+        fixed_format = "file",
         tidy_eval = tidy_eval,
-        dots = list(...)
+        extra_args = tar_eplus_target__capture_dots(...),
+        include_target_name = TRUE
     )
 }
 
@@ -467,8 +406,6 @@ tar_eplus_transition <- function(
     tidy_eval = targets::tar_option_get("tidy_eval"),
     ...
 ) {
-    name <- eplustar__validate_target_name(substitute(name))
-
     if (missing(idf)) {
         eplustar__abort(
             "{.arg idf} is required.",
@@ -481,20 +418,25 @@ tar_eplus_transition <- function(
             class = "eplustar_invalid_arg"
         )
     }
+    checkmate::assert_flag(copy_external)
 
-    tar_eplus_modify__build_target(
-        name = name,
-        runner_expr = rlang::expr(
-            asNamespace("eplustar")$tar_eplus_modify__transition
+    tar_eplus_target__build(
+        name_sub = substitute(name),
+        runner_name = "tar_eplus_modify__transition",
+        exprs = list(
+            idf = substitute(idf),
+            ver = substitute(ver),
+            dir = substitute(dir)
         ),
-        idf_sub = substitute(idf),
-        extra_exprs = list(ver = substitute(ver)),
-        dir_sub = substitute(dir),
-        validate = match.arg(validate),
-        save_format = match.arg(save_format),
-        copy_external = copy_external,
+        literals = list(
+            validate = match.arg(validate),
+            save_format = match.arg(save_format),
+            copy_external = copy_external
+        ),
         pattern_sub = substitute(pattern),
+        fixed_format = "file",
         tidy_eval = tidy_eval,
-        dots = list(...)
+        extra_args = tar_eplus_target__capture_dots(...),
+        include_target_name = TRUE
     )
 }

@@ -67,7 +67,8 @@ to target arguments and \code{pattern}. Defaults to
 \code{targets::tar_option_get("tidy_eval")}.}
 
 \item{...}{Additional arguments passed to \code{\link[targets:tar_target_raw]{targets::tar_target_raw()}} (except
-\code{format}, which is fixed to \code{"file"}).}
+reserved arguments \code{name}, \code{command}, \code{pattern}, and \code{format}, which is
+fixed to \code{"file"}).}
 }
 \value{
 A \code{tar_target} object whose value is a character vector of tracked
@@ -77,9 +78,10 @@ simulation output files.
 \description{
 Targetopia factory mirroring \code{\link[eplusr:group_job]{eplusr::group_job()}}. Executes multiple
 independent or cross-version \code{.idf}/\code{.imf} models in one isolated directory
-(\verb{dir/<branch_name>/}), enforces failure and optional \code{strict_severe} gates,
-saves a portable \code{job.json} manifest, and returns
-\code{c(manifest_path, output_files...)} under \code{format = "file"}.
+(\verb{dir/<branch_name>/}), verifies every model's EnergyPlus version against
+active \code{EPLUSR_EPLUS_VERSIONS} / \code{EPLUSR_STRICT} rules, enforces failure and
+optional \code{strict_severe} gates, saves a portable \code{job.json} manifest, and
+returns \code{c(manifest_path, output_files...)} under \code{format = "file"}.
 }
 \examples{
 \dontrun{

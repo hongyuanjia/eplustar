@@ -123,9 +123,12 @@ test_that("tar_eplus_epw() tracks weather files and invalidates on edits", {
     })
 })
 
-test_that("tar_eplus_idf() and tar_eplus_epw() reject invalid inputs and format overrides", {
+test_that("tar_eplus_idf() and tar_eplus_epw() reject invalid inputs and reserved overrides", {
+    expect_error(tar_eplus_idf(no_path), class = "eplustar_invalid_arg")
+    expect_error(tar_eplus_epw(no_path), class = "eplustar_invalid_arg")
     expect_error(
         tar_eplus_idf(bad_fmt, "a.idf", format = "rds"),
+        "fixed to",
         class = "eplustar_invalid_arg"
     )
     expect_error(
