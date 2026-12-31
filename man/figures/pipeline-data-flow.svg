@@ -64,7 +64,7 @@
     <text x="812" y="36" class="font-sans badge-text" fill="#ffffff">PROJECT SCAFFOLD</text>
     <rect x="812" y="53" width="190" height="26" rx="6" fill="#ffffff" stroke="#fecdd3" stroke-width="1"/>
     <text x="907" y="70" text-anchor="middle" class="font-mono fn-text">use_eplustar()</text>
-    <text x="907" y="99" text-anchor="middle" class="font-sans sub-text">Compendium (uvr / renv)</text>
+    <text x="907" y="99" text-anchor="middle" class="font-sans sub-text">Compendium (rig / uvr / renv)</text>
   </g>
 
   <!-- Dashed config arrows from Environment & Format down to Simulation & Extraction -->

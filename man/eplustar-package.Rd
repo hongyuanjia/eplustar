@@ -6,11 +6,14 @@
 \alias{eplustar-package}
 \title{eplustar: Reproducible 'EnergyPlus' Workflows with 'targets'}
 \description{
+\if{html}{\figure{logo.svg}{options: style='float: right' alt='logo' width='120'}}
+
 Targetopia-style 'targets' factories and project scaffolding for reproducible 'EnergyPlus' building energy simulation workflows built on 'eplusr'. Tracks model inputs and external dependencies, chains pure model transformations, runs isolated simulations with dual-layer integrity verification, and extracts results as 'data.table' objects without serializing 'R6' objects across target boundaries.
 }
 \seealso{
 Useful links:
 \itemize{
+  \item \url{https://hongyuanjia.github.io/eplustar/}
   \item \url{https://github.com/hongyuanjia/eplustar}
   \item Report bugs at \url{https://github.com/hongyuanjia/eplustar/issues}
 }

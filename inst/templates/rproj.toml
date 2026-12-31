@@ -1,0 +1,21 @@
+[project]
+name = "{{PROJECT_NAME_TOML}}"
+version = "0.1.0"
+type = "project"
+
+[dependencies]
+R = ">= {{R_VERSION}}"
+"data.table" = "*"
+eplusr = { git = "https://github.com/hongyuanjia/eplusr.git" }
+eplustar = { git = "https://github.com/hongyuanjia/eplustar.git" }
+nanoparquet = "*"
+targets = "*"
+
+[tool.rig]
+r-versions = ["{{R_VERSION}}"]
+platforms = [
+  "aarch64-apple-darwin",
+  "x86_64-w64-mingw32",
+  "x86_64-unknown-linux-gnu",
+  "source",
+]

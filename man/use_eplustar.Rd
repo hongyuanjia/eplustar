@@ -8,7 +8,7 @@ use_eplustar(
   path = ".",
   eplus = NULL,
   r_version = NULL,
-  env_manager = c("uvr", "renv"),
+  env_manager = c("rig", "uvr", "renv"),
   overwrite = FALSE
 )
 }
@@ -23,11 +23,11 @@ version from \code{\link[eplusr:avail_eplus]{eplusr::avail_eplus()}}, or aborts 
 installation is currently detected.}
 
 \item{r_version}{Optional character scalar or \link[base:numeric_version]{base::numeric_version} giving
-the R version recorded in \code{uvr.toml} and \code{README.md}. Defaults to the
-active R session version.}
+the R version recorded in \code{rproj.toml} / \code{uvr.toml} and \code{README.md}.
+Defaults to the active R session version.}
 
 \item{env_manager}{Character scalar selecting the R environment manager
-template: \code{"uvr"} (default) or \code{"renv"}.}
+template: \code{"rig"} (default), \code{"uvr"}, or \code{"renv"}.}
 
 \item{overwrite}{Logical scalar. When \code{FALSE} (default), existing files are
 preserved and reported in \verb{$skipped}; when \code{TRUE}, scaffold files are
@@ -41,18 +41,30 @@ Invisibly returns a list with elements \code{path}, \code{created}, \code{skippe
 Initializes a standardized \code{eplustar} Research Compendium layout containing
 \code{.eplus-version}, \verb{_targets.R}, \code{.gitignore}, \code{README.md}, \code{R/measures.R},
 \verb{data-raw/}, \verb{data/figures/}, \verb{data/tables/}, and environment configuration
-(\code{uvr.toml} when \code{env_manager = "uvr"}, or \code{renv} setup instructions when
+(\code{rproj.toml} when \code{env_manager = "rig"}, \code{uvr.toml} when
+\code{env_manager = "uvr"}, or \code{renv} setup instructions when
 \code{env_manager = "renv"}).
 }
 \details{
 The generated \code{.gitignore} intentionally ignores \verb{.eplus/}, \verb{data/models/},
-and \verb{data/sim/} while omitting \verb{_targets/} (managed by \code{targets}'s own
-\verb{_targets/.gitignore}) and \code{.Renviron} (which can safely store non-sensitive
-project environment defaults such as \code{TZ=UTC} or \code{EPLUSR_STRICT=true}).
+and \verb{data/sim/} (plus the standard \verb{# rig rvenv} block ignoring \verb{/.rvenv/}
+and \verb{/.Renviron.rig} when \code{env_manager = "rig"}) while omitting \verb{_targets/}
+(managed by \code{targets}'s own \verb{_targets/.gitignore}) and \code{.Renviron} (which is
+committed under \verb{rig proj} and can safely store non-sensitive project
+environment defaults such as \code{TZ=UTC} or \code{EPLUSR_STRICT=true}).
+
+For \code{env_manager = "rig"}, authors initialize and commit the environment with
+\verb{rig proj lock && rig proj sync} (which also creates \code{.Renviron} and
+\verb{.rvenvlib/}), and collaborators reproduce the locked environment with
+\verb{rig proj sync --locked}, followed by \verb{rig run Rscript -e "eplusr::sync_eplus()"}
+and \verb{rig run Rscript -e "targets::tar_make()"}. Switching \code{env_manager} in a
+directory that already holds another manager's files aborts to prevent mixed
+manifests or exposing \code{.Renviron.rig}.
 }
 \examples{
 \dontrun{
 use_eplustar("my-bes-study", eplus = "25.1.0")
+use_eplustar("my-uvr-study", eplus = "25.1.0", env_manager = "uvr")
 use_eplustar("my-renv-study", eplus = c("24.2.0", "25.1.0"), env_manager = "renv")
 }
 

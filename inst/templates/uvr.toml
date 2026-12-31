@@ -1,5 +1,5 @@
 [project]
-name = "{{PROJECT_NAME}}"
+name = "{{PROJECT_NAME_TOML}}"
 r_version = ">={{R_VERSION}}"
 
 [dependencies]

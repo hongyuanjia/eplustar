@@ -33,7 +33,7 @@ without unnecessary reruns, unpack the archived `data/sim/` outputs alongside
 ```text
 {{PROJECT_NAME}}/
 ├── .eplus-version      # Pinned exact EnergyPlus version whitelist (Git)
-├── .gitignore          # Ignores .eplus/, data/models/, data/sim/ (omits _targets/ & .Renviron)
+├── .gitignore          # {{ENV_GITIGNORE_NOTE}}
 ├── {{ENV_TREE_ENTRY}}
 ├── _targets.R          # Declarative targets + eplustar pipeline definition
 ├── README.md           # Setup, reproduction, and archival verification guide
