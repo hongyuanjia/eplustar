@@ -40,4 +40,5 @@
     manifests and `data.table` Parquet caching.
   - **Project scaffolding**:
     [`use_eplustar()`](https://hongyuanjia.github.io/eplustar/reference/use_eplustar.md)
-    for standardized `uvr` / `renv` EnergyPlus Research Compendia.
+    for standardized `rig proj` (`rproj.toml`, default) / `uvr` / `renv`
+    EnergyPlus Research Compendia.

@@ -3,8 +3,9 @@
 Initializes a standardized `eplustar` Research Compendium layout
 containing `.eplus-version`, `_targets.R`, `.gitignore`, `README.md`,
 `R/measures.R`, `data-raw/`, `data/figures/`, `data/tables/`, and
-environment configuration (`uvr.toml` when `env_manager = "uvr"`, or
-`renv` setup instructions when `env_manager = "renv"`).
+environment configuration (`rproj.toml` when `env_manager = "rig"`,
+`uvr.toml` when `env_manager = "uvr"`, or `renv` setup instructions when
+`env_manager = "renv"`).
 
 ## Usage
 
@@ -13,7 +14,7 @@ use_eplustar(
   path = ".",
   eplus = NULL,
   r_version = NULL,
-  env_manager = c("uvr", "renv"),
+  env_manager = c("rig", "uvr", "renv"),
   overwrite = FALSE
 )
 ```
@@ -39,13 +40,13 @@ use_eplustar(
 
   Optional character scalar or
   [base::numeric_version](https://rdrr.io/r/base/numeric_version.html)
-  giving the R version recorded in `uvr.toml` and `README.md`. Defaults
-  to the active R session version.
+  giving the R version recorded in `rproj.toml` / `uvr.toml` and
+  `README.md`. Defaults to the active R session version.
 
 - env_manager:
 
-  Character scalar selecting the R environment manager template: `"uvr"`
-  (default) or `"renv"`.
+  Character scalar selecting the R environment manager template: `"rig"`
+  (default), `"uvr"`, or `"renv"`.
 
 - overwrite:
 
@@ -61,16 +62,28 @@ Invisibly returns a list with elements `path`, `created`, `skipped`,
 ## Details
 
 The generated `.gitignore` intentionally ignores `.eplus/`,
-`data/models/`, and `data/sim/` while omitting `_targets/` (managed by
-`targets`'s own `_targets/.gitignore`) and `.Renviron` (which can safely
-store non-sensitive project environment defaults such as `TZ=UTC` or
-`EPLUSR_STRICT=true`).
+`data/models/`, and `data/sim/` (plus the standard `# rig rvenv` block
+ignoring `/.rvenv/` and `/.Renviron.rig` when `env_manager = "rig"`)
+while omitting `_targets/` (managed by `targets`'s own
+`_targets/.gitignore`) and `.Renviron` (which is committed under
+`rig proj` and can safely store non-sensitive project environment
+defaults such as `TZ=UTC` or `EPLUSR_STRICT=true`).
+
+For `env_manager = "rig"`, authors initialize and commit the environment
+with `rig proj lock && rig proj sync` (which also creates `.Renviron`
+and `.rvenvlib/`), and collaborators reproduce the locked environment
+with `rig proj sync --locked`, followed by
+`rig run Rscript -e "eplusr::sync_eplus()"` and
+`rig run Rscript -e "targets::tar_make()"`. Switching `env_manager` in a
+directory that already holds another manager's files aborts to prevent
+mixed manifests or exposing `.Renviron.rig`.
 
 ## Examples
 
 ``` r
 if (FALSE) { # \dontrun{
 use_eplustar("my-bes-study", eplus = "25.1.0")
+use_eplustar("my-uvr-study", eplus = "25.1.0", env_manager = "uvr")
 use_eplustar("my-renv-study", eplus = c("24.2.0", "25.1.0"), env_manager = "renv")
 } # }
 ```

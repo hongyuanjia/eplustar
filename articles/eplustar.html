@@ -93,7 +93,7 @@ standard Apache Parquet files via
 <span><span class="fu"><a href="../reference/use_eplustar.html">use_eplustar</a></span><span class="op">(</span></span>
 <span>    path <span class="op">=</span> <span class="st">"my-bes-study"</span>,</span>
 <span>    eplus <span class="op">=</span> <span class="st">"25.1.0"</span>,</span>
-<span>    env_manager <span class="op">=</span> <span class="st">"uvr"</span></span>
+<span>    env_manager <span class="op">=</span> <span class="st">"rig"</span></span>
 <span><span class="op">)</span></span></code></pre></div>
 <p>Key arguments of <code><a href="../reference/use_eplustar.html">use_eplustar()</a></code>:</p>
 <ul>
@@ -114,16 +114,18 @@ a vector such as <code>c("24.2.0", "25.1.0")</code>. When
 installation is detected).</li>
 <li>
 <strong><code>r_version</code></strong> (default <code>NULL</code>):
-R version string (for example <code>"4.5.0"</code>) recorded in
-<code>uvr.toml</code> and <code>README.md</code>. Defaults to the active
-R session version.</li>
+R version string (for example <code>"4.6.1"</code>) recorded in
+<code>rproj.toml</code> / <code>uvr.toml</code> and
+<code>README.md</code>. Defaults to the active R session version.</li>
 <li>
 <strong><code>env_manager</code></strong> (default
-<code>"uvr"</code>): selects the R environment manager template—either
-<code>"uvr"</code> (generates <code>uvr.toml</code> and <code>uvr</code>
-setup/restore commands) or <code>"renv"</code> (omits
-<code>uvr.toml</code> and populates <code>renv::init()</code> /
-<code>renv::restore()</code> instructions in
+<code>"rig"</code>): selects the R environment manager
+template—<code>"rig"</code> (generates <code>rproj.toml</code> for
+<code>rig proj</code> with fixed cross-platform lock targets and
+<code>rig</code> setup/restore commands), <code>"uvr"</code> (generates
+<code>uvr.toml</code> and <code>uvr</code> commands), or
+<code>"renv"</code> (omits TOML manifests and populates
+<code>renv::init()</code> / <code>renv::restore()</code> instructions in
 <code>README.md</code>).</li>
 <li>
 <strong><code>overwrite</code></strong> (default
@@ -137,8 +139,8 @@ to regenerate scaffold files.</li>
 and initializes this portable directory layout:</p>
 <pre class="text"><code>my-bes-study/
 ├── .eplus-version      # Pinned exact EnergyPlus version(s)
-├── .gitignore          # Ignores .eplus/, data/models/, data/sim/
-├── uvr.toml            # Pinned R version and R package declarations
+├── .gitignore          # Ignores .eplus/, data/models/, data/sim/, .rvenv/, .Renviron.rig
+├── rproj.toml          # Pinned R version and R package declarations
 ├── _targets.R          # Declarative targets + eplustar pipeline
 ├── README.md           # Reproduction steps for collaborators &amp; reviewers
 ├── R/
@@ -149,14 +151,24 @@ and initializes this portable directory layout:</p>
     └── tables/         # Publication tables</code></pre>
 <p>Notice that <code>.gitignore</code> intentionally omits
 <code>_targets/</code> (managed by <code>targets</code>’s own
-<code>_targets/.gitignore</code>) and <code>.Renviron</code> (safe for
-non-sensitive project settings such as <code>TZ=UTC</code> or
-<code>EPLUSR_STRICT=true</code>).</p>
-<p>On a fresh machine, collaborators reproduce the study in three
+<code>_targets/.gitignore</code>) and <code>.Renviron</code> (committed
+under <code>rig proj</code>, and safe for non-sensitive project settings
+such as <code>TZ=UTC</code> or <code>EPLUSR_STRICT=true</code>; local
+secrets go in <code>.Renviron.rig</code>).</p>
+<p>First-time setup locks dependencies and generates
+<code>.Renviron</code> and <code>.rvenvlib/</code> (commit
+<code>rproj.lock</code>, <code>.Renviron</code>, and
+<code>.rvenvlib/</code> to Git):</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a><span class="bu">cd</span> my-bes-study</span>
+<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a><span class="ex">rig</span> proj lock <span class="kw">&amp;&amp;</span> <span class="ex">rig</span> proj sync</span>
+<span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a><span class="ex">rig</span> run Rscript <span class="at">-e</span> <span class="st">"eplusr::sync_eplus()"</span></span>
+<span id="cb3-4"><a href="#cb3-4" tabindex="-1"></a><span class="co"># Place your seed model at data-raw/seed.idf, then run the pipeline</span></span>
+<span id="cb3-5"><a href="#cb3-5" tabindex="-1"></a><span class="ex">rig</span> run Rscript <span class="at">-e</span> <span class="st">"targets::tar_make()"</span></span></code></pre></div>
+<p>On a fresh machine, collaborators reproduce the locked study in three
 commands:</p>
-<div class="sourceCode" id="cb3"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a><span class="ex">uvr</span> sync</span>
-<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a><span class="ex">uvr</span> run Rscript <span class="at">-e</span> <span class="st">"eplusr::sync_eplus()"</span></span>
-<span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a><span class="ex">uvr</span> run Rscript <span class="at">-e</span> <span class="st">"targets::tar_make()"</span></span></code></pre></div>
+<div class="sourceCode" id="cb4"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a><span class="ex">rig</span> proj sync <span class="at">--locked</span></span>
+<span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a><span class="ex">rig</span> run Rscript <span class="at">-e</span> <span class="st">"eplusr::sync_eplus()"</span></span>
+<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a><span class="ex">rig</span> run Rscript <span class="at">-e</span> <span class="st">"targets::tar_make()"</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="pure-model-chaining-measures-and-version-upgrades">2. Pure Model Chaining, Measures, and Version Upgrades<a class="anchor" aria-label="anchor" href="#pure-model-chaining-measures-and-version-upgrades"></a>
@@ -167,7 +179,7 @@ following <code>eplusr</code> conventions: each measure takes an
 <code><a href="https://hongyuanjia.github.io/eplusr/reference/Idf.html" class="external-link">eplusr::Idf</a></code> as its first argument and returns the modified
 <code>Idf</code> (or mutates <code>idf</code> in place and returns
 <code>NULL</code>):</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># R/measures.R</span></span>
 <span><span class="va">upgrade_envelope</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">idf</span><span class="op">)</span> <span class="op">{</span></span>
 <span>    <span class="va">idf</span><span class="op">$</span><span class="fu">set</span><span class="op">(</span></span>
@@ -186,7 +198,7 @@ following <code>eplusr</code> conventions: each measure takes an
 <p>Then chain <code><a href="../reference/tar_eplus_idf.html">tar_eplus_idf()</a></code>,
 <code><a href="../reference/tar_eplus_transition.html">tar_eplus_transition()</a></code>, and <code><a href="../reference/tar_eplus_modify.html">tar_eplus_modify()</a></code>
 in <code>_targets.R</code>:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># _targets.R</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://docs.ropensci.org/targets/" class="external-link">targets</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://hongyuanjia.github.io/eplustar/">eplustar</a></span><span class="op">)</span></span>
@@ -220,7 +232,7 @@ targets (<code>format = "file"</code>) whose R value is a
 <strong>character vector of portable relative file paths</strong>
 (primary <code>.idf</code> first, followed by sorted existing external
 dependencies):</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">targets</span><span class="fu">::</span><span class="fu"><a href="https://docs.ropensci.org/targets/reference/tar_read.html" class="external-link">tar_read</a></span><span class="op">(</span><span class="va">v25_idf</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "data/models/v25_idf/v25_idf.idf" "data/models/v25_idf/sched.csv"</span></span>
 <span></span>
@@ -263,7 +275,7 @@ individual caching and parallel workers, combine
 <code><a href="../reference/tar_eplus_modify.html">tar_eplus_modify()</a></code> and <code><a href="../reference/tar_eplus_run.html">tar_eplus_run()</a></code> with
 <code>pattern = map(...)</code> and a <a href="https://wlandau.github.io/crew/" class="external-link"><code>crew</code></a>
 controller:</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://docs.ropensci.org/targets/" class="external-link">targets</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://hongyuanjia.github.io/eplustar/">eplustar</a></span><span class="op">)</span></span>
 <span></span>
@@ -327,7 +339,7 @@ one project, list every required exact version in
 <p>Each simulation target verifies only its own scalar EnergyPlus
 version against the active whitelist—never binding the entire
 <code>.eplus-version</code> file as a combined input:</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>    <span class="fu"><a href="../reference/tar_eplus_idf.html">tar_eplus_idf</a></span><span class="op">(</span><span class="va">idf_v24</span>, <span class="st">"data-raw/office_v24_2.idf"</span><span class="op">)</span>,</span>
 <span>    <span class="fu"><a href="../reference/tar_eplus_transition.html">tar_eplus_transition</a></span><span class="op">(</span><span class="va">idf_v25</span>, <span class="va">idf_v24</span>, ver <span class="op">=</span> <span class="st">"25.1.0"</span><span class="op">)</span>,</span>
@@ -394,7 +406,7 @@ anchored by <code>job.json</code>, and downstream extraction targets
 (<code><a href="../reference/tar_eplus_tabular.html">tar_eplus_tabular()</a></code>, <code><a href="../reference/tar_eplus_data.html">tar_eplus_data()</a></code>,
 <code><a href="../reference/tar_eplus_errors.html">tar_eplus_errors()</a></code>) read and verify that manifest to
 produce <code>data.table</code> outputs:</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>    <span class="fu"><a href="../reference/tar_eplus_idf.html">tar_eplus_idf</a></span><span class="op">(</span><span class="va">seed_idf</span>, <span class="st">"data-raw/office.idf"</span><span class="op">)</span>,</span>
 <span>    <span class="fu"><a href="../reference/tar_eplus_idf.html">tar_eplus_idf</a></span><span class="op">(</span><span class="va">proto_idfs</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"data-raw/office.idf"</span>, <span class="st">"data-raw/retail.idf"</span><span class="op">)</span><span class="op">)</span>,</span>
@@ -432,7 +444,7 @@ produce <code>data.table</code> outputs:</p>
 at index <code>1L</code>, followed by sorted output files across each
 model’s isolated subdirectory (no <code>EplusGroupJob</code> R6 object
 is stored):</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">targets</span><span class="fu">::</span><span class="fu"><a href="https://docs.ropensci.org/targets/reference/tar_read.html" class="external-link">tar_read</a></span><span class="op">(</span><span class="va">proto_sim</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "data/sim/proto_sim/job.json"</span></span>
 <span><span class="co">#&gt; [2] "data/sim/proto_sim/office/office.err"</span></span>
@@ -450,7 +462,7 @@ is stored):</p>
 <code>data.table</code> (cached as Apache Parquet in
 <code>_targets/objects/proto_eui</code>) with <code>index</code> and
 <code>case</code> identifying each prototype in the group:</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">targets</span><span class="fu">::</span><span class="fu"><a href="https://docs.ropensci.org/targets/reference/tar_read.html" class="external-link">tar_read</a></span><span class="op">(</span><span class="va">proto_eui</span><span class="op">)</span></span>
 <span><span class="co">#&gt;    index   case                           report_name      report_for table_name column_name row_name  units  value</span></span>
 <span><span class="co">#&gt;    &lt;int&gt; &lt;char&gt;                                &lt;char&gt;          &lt;char&gt;     &lt;char&gt;      &lt;char&gt;   &lt;char&gt; &lt;char&gt; &lt;char&gt;</span></span>
@@ -468,7 +480,7 @@ is stored):</p>
 models under <code>job_files/</code> (because
 <code><a href="../reference/tar_eplus_param.html">tar_eplus_param()</a></code> defaults to
 <code>snapshot = TRUE</code>):</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">targets</span><span class="fu">::</span><span class="fu"><a href="https://docs.ropensci.org/targets/reference/tar_read.html" class="external-link">tar_read</a></span><span class="op">(</span><span class="va">sweep_sim</span><span class="op">)</span></span>
 <span><span class="co">#&gt;  [1] "data/sim/sweep_sim/job.json"</span></span>
 <span><span class="co">#&gt;  [2] "data/sim/sweep_sim/job_files/model_store/sp_22.idf"</span></span>
@@ -486,7 +498,7 @@ factory works transparently on <code><a href="../reference/tar_eplus_param.html"
 returning one combined Parquet-backed <code>data.table</code> across all
 7 parametric cases (<code>sp_22</code> through <code>sp_28</code>) ready
 for plotting or statistical analysis:</p>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">targets</span><span class="fu">::</span><span class="fu"><a href="https://docs.ropensci.org/targets/reference/tar_read.html" class="external-link">tar_read</a></span><span class="op">(</span><span class="va">sweep_eui</span><span class="op">)</span></span>
 <span><span class="co">#&gt;     index   case                           report_name      report_for table_name column_name row_name  units  value</span></span>
 <span><span class="co">#&gt;     &lt;int&gt; &lt;char&gt;                                &lt;char&gt;          &lt;char&gt;     &lt;char&gt;      &lt;char&gt;   &lt;char&gt; &lt;char&gt; &lt;char&gt;</span></span>
@@ -518,7 +530,7 @@ branches from completing.</li>
 parametric <code>ErrFile</code> outputs into one standardized 7-column
 <code>data.table</code>:</li>
 </ul>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://docs.ropensci.org/targets/reference/tar_option_set.html" class="external-link">tar_option_set</a></span><span class="op">(</span>error <span class="op">=</span> <span class="st">"continue"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
@@ -555,7 +567,7 @@ non-interactive CI environments, set <code>TAR_ASK = "false"</code> so
 like Parquet. Pair <code>wide = TRUE</code> with <code>"rds"</code>,
 <code>"qs"</code>, or any list-capable custom
 <code><a href="https://docs.ropensci.org/targets/reference/tar_format.html" class="external-link">targets::tar_format()</a></code>:</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/tar_eplus_tabular.html">tar_eplus_tabular</a></span><span class="op">(</span></span>
 <span>    <span class="va">end_uses_wide</span>,</span>
 <span>    <span class="va">sim_job</span>,</span>

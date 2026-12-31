@@ -11,6 +11,8 @@ without serializing 'R6' objects across target boundaries.
 
 Useful links:
 
+- <https://hongyuanjia.github.io/eplustar/>
+
 - <https://github.com/hongyuanjia/eplustar>
 
 - Report bugs at <https://github.com/hongyuanjia/eplustar/issues>

@@ -36,7 +36,7 @@ library(eplustar)
 use_eplustar(
     path = "my-bes-study",
     eplus = "25.1.0",
-    env_manager = "uvr"
+    env_manager = "rig"
 )
 ```
 
@@ -56,12 +56,14 @@ Key arguments of
   [`eplusr::avail_eplus()`](https://hongyuanjia.github.io/eplusr/reference/use_eplus.html)
   (or aborts if no EnergyPlus installation is detected).
 - **`r_version`** (default `NULL`): R version string (for example
-  `"4.5.0"`) recorded in `uvr.toml` and `README.md`. Defaults to the
-  active R session version.
-- **`env_manager`** (default `"uvr"`): selects the R environment manager
-  template—either `"uvr"` (generates `uvr.toml` and `uvr` setup/restore
-  commands) or `"renv"` (omits `uvr.toml` and populates `renv::init()` /
-  `renv::restore()` instructions in `README.md`).
+  `"4.6.1"`) recorded in `rproj.toml` / `uvr.toml` and `README.md`.
+  Defaults to the active R session version.
+- **`env_manager`** (default `"rig"`): selects the R environment manager
+  template—`"rig"` (generates `rproj.toml` for `rig proj` with fixed
+  cross-platform lock targets and `rig` setup/restore commands), `"uvr"`
+  (generates `uvr.toml` and `uvr` commands), or `"renv"` (omits TOML
+  manifests and populates `renv::init()` / `renv::restore()`
+  instructions in `README.md`).
 - **`overwrite`** (default `FALSE`): when `FALSE`, existing files are
   left untouched and reported in `$skipped`; set `TRUE` to regenerate
   scaffold files.
@@ -74,8 +76,8 @@ layout:
 ``` text
 my-bes-study/
 ├── .eplus-version      # Pinned exact EnergyPlus version(s)
-├── .gitignore          # Ignores .eplus/, data/models/, data/sim/
-├── uvr.toml            # Pinned R version and R package declarations
+├── .gitignore          # Ignores .eplus/, data/models/, data/sim/, .rvenv/, .Renviron.rig
+├── rproj.toml          # Pinned R version and R package declarations
 ├── _targets.R          # Declarative targets + eplustar pipeline
 ├── README.md           # Reproduction steps for collaborators & reviewers
 ├── R/
@@ -87,16 +89,29 @@ my-bes-study/
 ```
 
 Notice that `.gitignore` intentionally omits `_targets/` (managed by
-`targets`’s own `_targets/.gitignore`) and `.Renviron` (safe for
-non-sensitive project settings such as `TZ=UTC` or
-`EPLUSR_STRICT=true`).
+`targets`’s own `_targets/.gitignore`) and `.Renviron` (committed under
+`rig proj`, and safe for non-sensitive project settings such as `TZ=UTC`
+or `EPLUSR_STRICT=true`; local secrets go in `.Renviron.rig`).
 
-On a fresh machine, collaborators reproduce the study in three commands:
+First-time setup locks dependencies and generates `.Renviron` and
+`.rvenvlib/` (commit `rproj.lock`, `.Renviron`, and `.rvenvlib/` to
+Git):
 
 ``` bash
-uvr sync
-uvr run Rscript -e "eplusr::sync_eplus()"
-uvr run Rscript -e "targets::tar_make()"
+cd my-bes-study
+rig proj lock && rig proj sync
+rig run Rscript -e "eplusr::sync_eplus()"
+# Place your seed model at data-raw/seed.idf, then run the pipeline
+rig run Rscript -e "targets::tar_make()"
+```
+
+On a fresh machine, collaborators reproduce the locked study in three
+commands:
+
+``` bash
+rig proj sync --locked
+rig run Rscript -e "eplusr::sync_eplus()"
+rig run Rscript -e "targets::tar_make()"
 ```
 
 ## 2. Pure Model Chaining, Measures, and Version Upgrades
